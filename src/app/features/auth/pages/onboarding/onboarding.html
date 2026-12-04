@@ -1,0 +1,324 @@
+
+<div class="onboarding-container">
+
+  <!-- LEFT SIDE: BRANDING -->
+
+  <section class="branding-section">
+
+    <div class="branding-overlay"></div>
+
+    <div class="branding-content">
+
+      <!-- LOGO -->
+
+      <div class="brand-logo">
+
+        <div class="logo-icon">L</div>
+
+        <span>
+          Looma
+          <small>SALON OS</small>
+        </span>
+
+      </div>
+
+      <!-- HERO CONTENT -->
+
+      <div class="hero-content">
+
+        <h1>
+          Tailored setup<br>
+          for your salon.
+        </h1>
+
+        <p>
+          Every salon on Looma gets a dedicated workspace URL,
+          custom service menu, and guided migration handled by
+          our team.
+        </p>
+
+      </div>
+
+      <!-- BENEFITS -->
+
+      <div class="branding-footer">
+
+        <h3>
+          <span>✧</span>
+          Concierge onboarding included
+        </h3>
+
+        <ul>
+          <li>Custom domain URL and branded booking portal</li>
+          <li>Client history and appointment import</li>
+          <li>Front-desk and stylist role permissions</li>
+        </ul>
+
+      </div>
+
+    </div>
+
+  </section>
+
+
+  <!-- RIGHT SIDE: ONBOARDING FORM -->
+
+  <section class="form-section">
+
+    <!-- TOP NAVIGATION -->
+
+    <div class="form-top">
+
+      <a routerLink="/auth/login">
+        ← Back to sign in
+      </a>
+
+    </div>
+
+
+    <!-- FORM CARD -->
+
+    <div class="onboarding-card">
+
+      <div class="mobile-logo">
+
+        <div class="logo-icon">L</div>
+
+        <span>
+          Looma
+          <small>SALON OS</small>
+        </span>
+
+      </div>
+
+      <h2>Bring Looma to your salon</h2>
+
+      <p class="subtitle">
+        Share a few details below. Our team will connect with you
+        to set up your salon workspace.
+      </p>
+
+
+      <form
+        [formGroup]="onboardingForm"
+        (ngSubmit)="onSubmit()"
+        novalidate
+      >
+
+        <!-- OWNER NAME AND SALON NAME -->
+
+        <div class="form-row">
+
+          <div class="form-group">
+
+            <label for="ownerName">Your name</label>
+
+            <input
+              id="ownerName"
+              type="text"
+              placeholder="Claire Beaumont"
+              formControlName="ownerName"
+            />
+
+            @if (
+              onboardingForm.controls.ownerName.touched &&
+              onboardingForm.controls.ownerName.hasError('required')
+            ) {
+              <small class="error">Your name is required.</small>
+            }
+
+            @if (
+              onboardingForm.controls.ownerName.touched &&
+              onboardingForm.controls.ownerName.hasError('minlength')
+            ) {
+              <small class="error">Enter at least 3 characters.</small>
+            }
+
+          </div>
+
+
+          <div class="form-group">
+
+            <label for="salonName">Salon name</label>
+
+            <input
+              id="salonName"
+              type="text"
+              placeholder="Atelier Moss"
+              formControlName="salonName"
+            />
+
+            @if (
+              onboardingForm.controls.salonName.touched &&
+              onboardingForm.controls.salonName.invalid
+            ) {
+              <small class="error">Enter a valid salon name.</small>
+            }
+
+          </div>
+
+        </div>
+
+
+        <!-- EMAIL -->
+
+        <div class="form-group">
+
+          <label for="email">Work email</label>
+
+          <div class="input-with-icon">
+
+            <span class="field-icon">✉</span>
+
+            <input
+              id="email"
+              type="email"
+              placeholder="claire@ateliermoss.com"
+              formControlName="email"
+            />
+
+          </div>
+
+          @if (
+            onboardingForm.controls.email.touched &&
+            onboardingForm.controls.email.hasError('required')
+          ) {
+            <small class="error">Email is required.</small>
+          }
+
+          @if (
+            onboardingForm.controls.email.touched &&
+            onboardingForm.controls.email.hasError('email')
+          ) {
+            <small class="error">Enter a valid email address.</small>
+          }
+
+        </div>
+
+
+        <!-- PHONE AND STUDIO SIZE -->
+
+        <div class="form-row">
+
+          <div class="form-group">
+
+            <label for="phone">Phone number</label>
+
+            <input
+              id="phone"
+              type="tel"
+              placeholder="+1 (415) 555-0148"
+              formControlName="phone"
+            />
+
+            @if (
+              onboardingForm.controls.phone.touched &&
+              onboardingForm.controls.phone.invalid
+            ) {
+              <small class="error">Enter a valid phone number.</small>
+            }
+
+          </div>
+
+
+          <div class="form-group">
+
+            <label for="studioSize">Studio size</label>
+
+            <select
+              id="studioSize"
+              formControlName="studioSize"
+            >
+
+              <option value="" disabled>Select studio size</option>
+              <option value="1-2 chairs">1-2 chairs</option>
+              <option value="3-5 chairs">3-5 chairs</option>
+              <option value="5-12 chairs">5-12 chairs (Studio)</option>
+              <option value="13-25 chairs">13-25 chairs</option>
+              <option value="25+ chairs">25+ chairs</option>
+              <option value="Multiple locations">Multiple locations</option>
+
+            </select>
+
+            @if (
+              onboardingForm.controls.studioSize.touched &&
+              onboardingForm.controls.studioSize.invalid
+            ) {
+              <small class="error">Select your studio size.</small>
+            }
+
+          </div>
+
+        </div>
+
+
+        <!-- NOTES -->
+
+        <div class="form-group">
+
+          <label for="notes">
+            Notes for our team
+            <span>(optional)</span>
+          </label>
+
+          <textarea
+            id="notes"
+            rows="3"
+            placeholder="Preferred launch timeline, number of locations, or current booking tool..."
+            formControlName="notes"
+          ></textarea>
+
+        </div>
+
+
+        <!-- SUBMIT -->
+
+        <button
+          type="submit"
+          class="submit-button"
+        >
+          Request salon onboarding
+        </button>
+
+      </form>
+
+
+      <!-- INFORMATION -->
+
+      <div class="info-box">
+
+        <span class="info-icon">✧</span>
+
+        <p>
+          No self-serve billing required today. A Looma specialist
+          will reach out to verify your studio details and outline
+          your setup next.
+        </p>
+
+      </div>
+
+
+      <!-- SIGN IN -->
+
+      <p class="signin-text">
+        Already have a Looma workspace?
+
+        <a routerLink="/auth/login">Sign in</a>
+      </p>
+
+    </div>
+
+
+    <!-- FOOTER -->
+
+    <footer class="form-footer">
+
+      <span>© 2026 Looma Salon OS</span>
+
+      <span>Response within 1 business day</span>
+
+    </footer>
+
+  </section>
+
+</div>

@@ -1,0 +1,664 @@
+
+/* ========================================
+   GLOBAL
+======================================== */
+
+:host {
+  display: block;
+  width: 100%;
+  min-height: 100vh;
+  font-family: Arial, Helvetica, sans-serif;
+  color: #18382d;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.login-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+  background: #fafaf7;
+}
+
+
+/* ========================================
+   LEFT SIDE - SALON BRANDING
+======================================== */
+
+.branding-section {
+  position: relative;
+  min-height: 100vh;
+
+  background:
+    linear-gradient(
+      180deg,
+      rgba(5, 49, 34, 0.45),
+      rgba(5, 49, 34, 0.88)
+    ),
+    url('/assets/images/saloon_image.jpg');
+
+  background-size: cover;
+  background-position: center;
+  color: #ffffff;
+  overflow: hidden;
+}
+
+.branding-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 35, 23, 0.08);
+}
+
+.branding-content {
+  position: relative;
+  z-index: 2;
+
+  min-height: 100vh;
+  padding: 2rem;
+
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+
+/* ========================================
+   LOGO
+======================================== */
+
+.brand-logo {
+  display: flex;
+  align-items: center;
+  gap: 0.5625rem;
+
+  font-size: 1.1875rem;
+  font-weight: 700;
+  letter-spacing: 0.01875rem;
+}
+
+.brand-logo small {
+  display: block;
+  font-size: 0.5rem;
+  letter-spacing: 0.0625rem;
+  margin-top: 0.1875rem;
+}
+
+.logo-icon {
+  width: 2rem;
+  height: 2rem;
+
+  background: #ffffff;
+  color: #07543b;
+
+  border-radius: 0.3125rem;
+
+  display: grid;
+  place-items: center;
+
+  font-family: Georgia, serif;
+  font-size: 1.3125rem;
+  font-weight: bold;
+}
+
+
+/* ========================================
+   HERO CONTENT
+======================================== */
+
+.hero-content {
+  max-width: 28.125rem;
+  margin-top: auto;
+  margin-bottom: 2.1875rem;
+}
+
+.hero-content h1 {
+  font-family: Georgia, serif;
+  font-size: clamp(2rem, 3.5vw, 3rem);
+  line-height: 1.15;
+  margin-bottom: 0.9375rem;
+}
+
+.hero-content p {
+  max-width: 24.375rem;
+  color: #e0ebe4;
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+
+
+/* ========================================
+   BRANDING FOOTER
+======================================== */
+
+.branding-footer {
+  padding: 1rem;
+
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 0.5rem;
+
+  background: rgba(0, 48, 32, 0.5);
+
+  font-size: 0.75rem;
+}
+
+.branding-footer p {
+  line-height: 1.6;
+}
+
+.footer-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.625rem;
+
+  font-size: 0.625rem;
+  color: #d2e4d9;
+
+  margin-top: 0.75rem;
+}
+
+
+/* ========================================
+   RIGHT SIDE - FORM SECTION
+======================================== */
+
+.form-section {
+  min-height: 100vh;
+  padding: 1.75rem 2.5rem;
+
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.form-top {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.request-link,
+.forgot-link,
+.register-text a {
+  color: #07543b;
+  text-decoration: none;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.request-link:hover,
+.forgot-link:hover,
+.register-text a:hover {
+  text-decoration: underline;
+}
+
+
+/* ========================================
+   LOGIN CARD
+======================================== */
+
+.login-card {
+  width: 100%;
+  max-width: 25.625rem;
+  margin: 1.875rem auto;
+}
+
+.login-card h2 {
+  font-family: Georgia, serif;
+  font-size: 1.6875rem;
+  margin: 0 0 0.4375rem;
+  color: #173b2d;
+}
+
+.subtitle {
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: #777e78;
+  margin-bottom: 1.5625rem;
+}
+
+
+/* ========================================
+   FORM FIELDS
+======================================== */
+
+.form-group {
+  margin-bottom: 1.0625rem;
+}
+
+.form-group label {
+  display: block;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  margin-bottom: 0.4375rem;
+  color: #30473b;
+}
+
+.form-group input {
+  width: 100%;
+  height: 2.625rem;
+  padding: 0 0.75rem;
+
+  border: 1px solid #dedfd9;
+  border-radius: 0.3125rem;
+
+  background: #ffffff;
+
+  outline: none;
+  font-size: 0.75rem;
+  color: #263d32;
+
+  transition: border 0.2s, box-shadow 0.2s;
+}
+
+.form-group input:focus {
+  border-color: #07543b;
+  box-shadow: 0 0 0 0.1875rem rgba(7, 84, 59, 0.08);
+}
+
+.form-group input::placeholder {
+  color: #a2aaa4;
+}
+
+
+/* ========================================
+   PASSWORD
+======================================== */
+
+.password-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.password-input {
+  position: relative;
+}
+
+.password-input input {
+  padding-right: 3.75rem;
+}
+
+.eye-button {
+  position: absolute;
+  right: 0.625rem;
+  top: 50%;
+  transform: translateY(-50%);
+
+  border: none;
+  background: transparent;
+
+  color: #07543b;
+  cursor: pointer;
+  font-size: 0.6875rem;
+}
+
+
+/* ========================================
+   VALIDATION
+======================================== */
+
+.error {
+  display: block;
+  margin-top: 0.3125rem;
+
+  font-size: 0.625rem;
+  color: #c0392b;
+}
+
+
+/* ========================================
+   REMEMBER ME
+======================================== */
+
+.remember-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  margin: 1.25rem 0;
+
+  font-size: 0.6875rem;
+  color: #536158;
+
+  cursor: pointer;
+}
+
+.remember-option input {
+  accent-color: #07543b;
+}
+
+
+/* ========================================
+   LOGIN BUTTON
+======================================== */
+
+.login-button {
+  width: 100%;
+  height: 2.6875rem;
+
+  border: none;
+  border-radius: 0.3125rem;
+
+  background: #07543b;
+  color: #ffffff;
+
+  font-size: 0.75rem;
+  font-weight: 600;
+
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.login-button:hover {
+  background: #063e2d;
+}
+
+
+/* ========================================
+   DIVIDER
+======================================== */
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+
+  margin: 1.25rem 0;
+}
+
+.divider span {
+  height: 1px;
+  flex: 1;
+  background: #e4e6e1;
+}
+
+.divider p {
+  font-size: 0.6875rem;
+  color: #929992;
+}
+
+
+/* ========================================
+   GOOGLE BUTTON
+======================================== */
+
+.google-button {
+  width: 100%;
+  height: 2.6875rem;
+
+  border: 1px solid #dedfd9;
+  border-radius: 0.3125rem;
+
+  background: #ffffff;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+
+  font-size: 0.75rem;
+  color: #394b40;
+
+  cursor: pointer;
+}
+
+.google-button:hover {
+  background: #f6f7f4;
+}
+
+.google-icon {
+  font-size: 1.0625rem;
+  font-weight: bold;
+  color: #4285f4;
+}
+
+
+/* ========================================
+   REGISTER TEXT
+======================================== */
+
+.register-text {
+  text-align: center;
+  margin-top: 1.375rem;
+
+  font-size: 0.6875rem;
+  color: #7e8981;
+}
+
+.register-text a {
+  margin-left: 0.25rem;
+}
+
+
+/* ========================================
+   FORM FOOTER
+======================================== */
+
+.form-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.625rem;
+
+  font-size: 0.625rem;
+  color: #929b94;
+}
+
+.form-footer a {
+  color: #64746a;
+  text-decoration: none;
+}
+
+
+/* ========================================
+   TABLET AND SMALL LAPTOP
+======================================== */
+
+@media (max-width: 56.25rem) {
+
+  .login-container {
+    grid-template-columns: 0.85fr 1.15fr;
+  }
+
+  .branding-content {
+    padding: 1.5rem;
+  }
+
+  .form-section {
+    padding: 1.5rem;
+  }
+
+  .hero-content h1 {
+    font-size: 2rem;
+  }
+
+}
+
+
+/* ========================================
+   MOBILE
+======================================== */
+
+@media (max-width: 40.625rem) {
+
+  .login-container {
+    grid-template-columns: 1fr;
+    min-height: 100vh;
+  }
+
+  .branding-section {
+    min-height: 18.125rem;
+    height: 35vh;
+    max-height: 22.5rem;
+  }
+
+  .branding-content {
+    min-height: 100%;
+    padding: 1.25rem;
+  }
+
+  .brand-logo {
+    font-size: 1rem;
+  }
+
+  .logo-icon {
+    width: 1.75rem;
+    height: 1.75rem;
+    font-size: 1.125rem;
+  }
+
+  .hero-content {
+    margin-bottom: 0;
+  }
+
+  .hero-content h1 {
+    font-size: 1.6875rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .hero-content p {
+    font-size: 0.6875rem;
+    max-width: 20rem;
+  }
+
+  .branding-footer {
+    display: none;
+  }
+
+  .form-section {
+    min-height: auto;
+    padding: 1.5625rem 1.375rem 1.25rem;
+  }
+
+  .form-top {
+    display: none;
+  }
+
+  .login-card {
+    margin: 0.625rem auto 2.1875rem;
+    max-width: 28.125rem;
+  }
+
+  .login-card h2 {
+    font-size: 1.5625rem;
+  }
+
+  .form-footer {
+    margin-top: auto;
+    padding-top: 0.9375rem;
+  }
+
+}
+
+
+/* ========================================
+   SMALL MOBILE
+======================================== */
+
+@media (max-width: 23.75rem) {
+
+  .branding-section {
+    min-height: 15.625rem;
+  }
+
+  .hero-content h1 {
+    font-size: 1.5rem;
+  }
+
+  .form-section {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+}
+
+
+/* ========================================
+   LAPTOP AND TABLET - NO SCROLLING
+======================================== */
+
+@media (min-width: 40.6875rem) {
+
+  :host {
+    display: block;
+    width: 100%;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .login-container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .branding-section,
+  .form-section {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .branding-content {
+    height: 100%;
+    min-height: 0;
+  }
+
+  .form-section {
+    padding: 1.25rem 1.875rem;
+  }
+
+  .login-card {
+    margin: 0.625rem auto;
+  }
+
+}
+
+
+/* ========================================
+   MOBILE - ALLOW VERTICAL SCROLLING
+======================================== */
+
+@media (max-width: 40.625rem) {
+
+  :host {
+    display: block;
+    position: static;
+    width: 100%;
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  .login-container {
+    display: grid;
+    grid-template-columns: 1fr;
+    width: 100%;
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  .branding-section {
+    height: 35vh;
+    min-height: 18.125rem;
+    max-height: 22.5rem;
+    overflow: hidden;
+  }
+
+  .branding-content {
+    height: 100%;
+    min-height: 100%;
+  }
+
+  .form-section {
+    height: auto;
+    min-height: auto;
+    overflow: visible;
+  }
+
+}

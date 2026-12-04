@@ -1,0 +1,282 @@
+
+<div class="login-container">
+
+  <!-- LEFT SIDE: SALON BRANDING -->
+
+  <section class="branding-section">
+
+    <div class="branding-overlay"></div>
+
+    <div class="branding-content">
+
+      <!-- Logo -->
+
+      <div class="brand-logo">
+        <div class="logo-icon">L</div>
+        <span>
+          CO OWNER
+          <small>SALON OS</small>
+        </span>
+      </div>
+
+      <!-- Hero Content -->
+
+      <div class="hero-content">
+
+        <h1>
+          Run every chair<br />
+          with quiet clarity.
+        </h1>
+
+        <p>
+          One calm workspace for appointments,
+          staff commissions, and multi-location
+          salon tools.
+        </p>
+
+      </div>
+
+      <!-- Bottom Information -->
+
+      <div class="branding-footer">
+
+        <p>
+          ✦ Switching your studio to a Looma
+          workspace? Every stylist sees their
+          day at a glance.
+        </p>
+
+        <div class="footer-stats">
+          <span>Clarity. Beauty. Better Work.</span>
+          <span>3 locations · 18 chairs</span>
+        </div>
+
+      </div>
+
+    </div>
+
+  </section>
+
+
+  <!-- RIGHT SIDE: LOGIN FORM -->
+
+  <section class="form-section">
+
+    <div class="form-top">
+
+      <a routerLink="/auth/onboarding" class="request-link">
+        Request salon onboarding
+      </a>
+
+    </div>
+
+
+    <div class="login-card">
+
+      <h2>Welcome back to your studio</h2>
+
+      <p class="subtitle">
+        Sign in with your salon credentials.
+      </p>
+
+
+      <form
+        [formGroup]="loginForm"
+        (ngSubmit)="onSubmit()"
+        novalidate
+      >
+
+        <!-- EMAIL -->
+
+        <div class="form-group">
+
+          <label for="email">
+            Work email
+          </label>
+
+          <input
+            id="email"
+            type="email"
+            placeholder="you@example.com"
+            formControlName="email"
+          />
+
+          @if (
+            loginForm.controls.email.touched &&
+            loginForm.controls.email.hasError('required')
+          ) {
+            <small class="error">
+              Email is required.
+            </small>
+          }
+
+          @if (
+            loginForm.controls.email.touched &&
+            loginForm.controls.email.hasError('email')
+          ) {
+            <small class="error">
+              Enter a valid email address.
+            </small>
+          }
+
+        </div>
+
+
+        <!-- PASSWORD -->
+
+        <div class="form-group">
+
+          <div class="password-label">
+
+            <label for="password">
+              Password
+            </label>
+
+            <!-- <a href="#" class="forgot-link">
+              Forgot password?
+            </a> -->
+
+          </div>
+
+
+          <div class="password-input">
+
+            <input
+              id="password"
+              [type]="showPassword ? 'text' : 'password'"
+              placeholder="Enter your password"
+              formControlName="password"
+            />
+
+            <button
+              type="button"
+              class="eye-button"
+              (click)="togglePassword()"
+              [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'"
+            >
+              {{ showPassword ? 'Hide' : 'Show' }}
+            </button>
+
+          </div>
+
+          
+
+
+          @if (
+            loginForm.controls.password.touched &&
+            loginForm.controls.password.hasError('required')
+          ) {
+            <small class="error">
+              Password is required.
+            </small>
+          }
+
+          @if (
+            loginForm.controls.password.touched &&
+            loginForm.controls.password.hasError('minlength')
+          ) {
+            <small class="error">
+              Password must contain at least 6 characters.
+            </small>
+          }
+
+        </div>
+
+
+        <div class="password-label">
+
+            <a routerLink="/auth/forgot-password" class="forgot-link">
+              Forgot password?
+            </a>
+
+        </div>
+
+
+        <!-- REMEMBER ME -->
+
+        <label class="remember-option">
+
+          <input
+            type="checkbox"
+            formControlName="rememberMe"
+          />
+
+          <span>
+            Keep me signed in on this device
+          </span>
+
+        </label>
+
+
+        <!-- LOGIN BUTTON -->
+
+        <button
+          type="submit"
+          class="login-button"
+        >
+          Sign in to workspace
+        </button>
+
+
+        <!-- DIVIDER -->
+
+        <div class="divider">
+
+          <span></span>
+
+          <p>or</p>
+
+          <span></span>
+
+        </div>
+
+
+        <!-- GOOGLE LOGIN -->
+
+        <button
+          type="button"
+          class="google-button"
+          (click)="onGoogleLogin()"
+        >
+
+          <span class="google-icon">
+            G
+          </span>
+
+          Continue with Google
+
+        </button>
+
+      </form>
+
+
+      <!-- REGISTER -->
+
+      <p class="register-text">
+
+        Opening a new salon location?
+
+        <a routerLink="/auth/onboarding">
+          Request onboarding
+        </a>
+
+      </p>
+
+    </div>
+
+
+    <!-- BOTTOM FOOTER -->
+
+    <footer class="form-footer">
+
+      <span>© 2026 CO OWNER Salon OS</span>
+
+      <a href="#">
+        Privacy · Terms
+      </a>
+
+    </footer>
+
+  </section>
+
+</div>
