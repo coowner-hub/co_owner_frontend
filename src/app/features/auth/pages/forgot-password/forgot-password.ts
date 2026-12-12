@@ -1,57 +1,81 @@
 
 import { Component, inject } from '@angular/core';
+
 import {
   FormBuilder,
   ReactiveFormsModule,
   Validators
 } from '@angular/forms';
+
 import { RouterLink } from '@angular/router';
+
+import { finalize } from 'rxjs';
+
+import { AuthService } from '../../../../core/services/auth.service';
 
 @Component({
   selector: 'app-forgot-password',
   standalone: true,
-  imports: [
-    ReactiveFormsModule,
-    RouterLink
-  ],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './forgot-password.html',
   styleUrl: './forgot-password.css'
 })
 export class ForgotPassword {
 
   private fb = inject(FormBuilder);
+  private authService = inject(AuthService);
 
-  emailSent = false;
+  loading = false;
+  errorMessage = '';
+  successMessage = '';
 
-  forgotPasswordForm = this.fb.group({
-
-    email: ['', [
-      Validators.required,
-      Validators.email
-    ]]
-
+  forgotForm = this.fb.nonNullable.group({
+    email: [
+      '',
+      [Validators.required, Validators.email]
+    ]
   });
 
-  onSubmit(): void {
+  submit(): void {
 
-    if (this.forgotPasswordForm.invalid) {
-      this.forgotPasswordForm.markAllAsTouched();
+    if (this.forgotForm.invalid || this.loading) {
+      this.forgotForm.markAllAsTouched();
       return;
     }
 
-    const email = this.forgotPasswordForm.getRawValue().email;
+    this.loading = true;
+    this.errorMessage = '';
+    this.successMessage = '';
 
-    console.log('Password Reset Email:', email);
+    const payload = this.forgotForm.getRawValue();
 
-    // Connect forgot password API here.
+    this.authService.forgotPassword(payload)
+      .pipe(
+        finalize(() => {
+          this.loading = false;
+        })
+      )
+      .subscribe({
 
-    this.emailSent = true;
+        next: response => {
 
+          if (!response.success) {
+            this.errorMessage = response.message;
+            return;
+          }
+
+          this.successMessage =
+            response.message ||
+            'If your account is eligible, you will receive a password reset email shortly.';
+        },
+
+        error: error => {
+
+          this.errorMessage =
+            error.error?.message ||
+            'Unable to process your request. Please try again.';
+        }
+
+      });
   }
-
-  resetForm(): void {
-    this.emailSent = false;
-    this.forgotPasswordForm.reset();
-  }
-
 }
