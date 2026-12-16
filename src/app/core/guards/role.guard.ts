@@ -14,8 +14,8 @@ export const roleGuard: CanActivateFn = route => {
   const authService = inject(AuthService);
   const router = inject(Router);
 
-  const allowedRoles =
-    route.data['roles'] as UserRole[];
+const allowedRoles =
+  (route.data['roles'] as UserRole[] | undefined) ?? [];
 
   const currentRole =
     authService.currentUser?.role;

@@ -4,9 +4,7 @@ import {
   HttpErrorResponse
 } from '@angular/common/http';
 
-import {
-  inject
-} from '@angular/core';
+import { inject } from '@angular/core';
 
 import {
   catchError,
@@ -24,20 +22,31 @@ export const authInterceptor: HttpInterceptorFn = (
 
   const authService = inject(AuthService);
 
+  // Only intercept our backend API requests
+  const isApiRequest = req.url.startsWith(
+    environment.apiUrl
+  );
+
+  if (!isApiRequest) {
+    return next(req);
+  }
+
   const isAuthEndpoint =
     req.url.includes('/auth/super-admin/login') ||
-    req.url.includes('/auth/refresh') || 
-    req.url.includes('/forgot-password') ||
-    req.url.includes('/reset-password');
+    req.url.includes('/auth/refresh') ||
+    req.url.includes('/auth/forgot-password') ||
+    req.url.includes('/auth/reset-password');
 
+  // Attach credentials only to our backend requests
   const request = req.clone({
     withCredentials: true,
 
-    setHeaders: authService.token && !isAuthEndpoint
-      ? {
-          Authorization: `Bearer ${authService.token}`
-        }
-      : {}
+    setHeaders:
+      authService.token && !isAuthEndpoint
+        ? {
+            Authorization: `Bearer ${authService.token}`
+          }
+        : {}
   });
 
   return next(request).pipe(
@@ -45,43 +54,43 @@ export const authInterceptor: HttpInterceptorFn = (
     catchError((error: HttpErrorResponse) => {
 
       if (
-        error.status === 401 &&
-        !isAuthEndpoint &&
-        authService.token
+        error.status !== 401 ||
+        isAuthEndpoint ||
+        !authService.token
       ) {
-
-        return authService.refreshAccessToken().pipe(
-
-          switchMap(response => {
-
-            const retryRequest = req.clone({
-              withCredentials: true,
-
-              setHeaders: {
-                Authorization:
-                  `${response.data.tokenType || 'Bearer'} ${response.data.accessToken}`
-              }
-            });
-
-            return next(retryRequest);
-          }),
-
-          catchError(refreshError => {
-
-            authService.clearSession();
-
-            if (environment.enableLogging) {
-              console.error(
-                'Session expired. Please login again.'
-              );
-            }
-
-            return throwError(() => refreshError);
-          })
-        );
+        return throwError(() => error);
       }
 
-      return throwError(() => error);
+      return authService.refreshAccessToken().pipe(
+
+        // Handle refresh errors separately
+        catchError(refreshError => {
+
+          if (
+            refreshError instanceof HttpErrorResponse &&
+            [401, 403].includes(refreshError.status)
+          ) {
+            authService.clearSession();
+          }
+
+          return throwError(() => refreshError);
+        }),
+
+        // Retry original request after successful refresh
+        switchMap(response => {
+
+          const retryRequest = req.clone({
+            withCredentials: true,
+
+            setHeaders: {
+              Authorization:
+                `${response.data.tokenType || 'Bearer'} ${response.data.accessToken}`
+            }
+          });
+
+          return next(retryRequest);
+        })
+      );
     })
   );
 };
