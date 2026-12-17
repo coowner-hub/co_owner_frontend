@@ -120,7 +120,6 @@ export class AuthService {
           if (!response.success || !response.data?.accessToken) {
             throw new Error('Invalid refresh response');
           }
-
           this.updateAccessToken(response);
         }),
         finalize(() => {

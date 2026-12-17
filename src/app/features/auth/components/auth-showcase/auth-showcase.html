@@ -1,0 +1,105 @@
+<aside class="showcase-panel" aria-hidden="true">
+  <div class="showcase-rings"></div>
+
+  <div class="showcase-top">
+    <span class="pill">
+      <span class="dot dot-success"></span>
+      Platform Operational <span class="mono muted">99.98% uptime</span>
+    </span>
+    <span class="pill mono">control-plane • v4.2</span>
+  </div>
+
+  <div class="showcase-content">
+
+    <h2 class="headline">
+      One Platform.<br />
+      <span class="accent">Multiple Businesses.</span><br />
+      Separate Workspaces.
+    </h2>
+
+    <p class="showcase-text">
+      Oversee every organization, activate modules, and monitor real-time
+      workspace health from a single command center.
+    </p>
+
+    <div class="snapshot">
+
+      <div class="snapshot-header">
+        <span class="snapshot-title">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="4" r="2"/><circle cx="12" cy="20" r="2"/><circle cx="4" cy="12" r="2"/><circle cx="20" cy="12" r="2"/></svg>
+          Platform Snapshot
+        </span>
+        <span class="mono muted small">Synced 3s ago</span>
+      </div>
+
+      <div class="stat-grid">
+        @for (stat of stats; track stat.label) {
+          <div class="stat-card">
+            <span class="stat-label">{{ stat.label }}</span>
+            <div class="stat-row">
+              <span class="stat-value">{{ stat.value }}</span>
+              <span class="stat-meta" [class.accent]="stat.highlight">{{ stat.meta }}</span>
+            </div>
+          </div>
+        }
+      </div>
+
+      <div class="ai-pulse">
+        <span class="ai-icon">✦</span>
+        <span>AI Pulse: 12 new business workspaces onboarded this month — 100% isolated</span>
+        <span class="live-tag">Live</span>
+      </div>
+
+      <div class="snapshot-columns">
+
+        <div class="column">
+          <div class="column-header">
+            <span>Recent Business Activity</span>
+            <span class="muted">Live stream</span>
+          </div>
+          <ul class="activity-list">
+            @for (item of activity; track item.name) {
+              <li>
+                <div>
+                  <strong>{{ item.name }}</strong>
+                  <small>{{ item.detail }}</small>
+                </div>
+                <span [class]="'status status-' + item.status.toLowerCase()">
+                  {{ item.status }}
+                </span>
+              </li>
+            }
+          </ul>
+        </div>
+
+        <div class="column column-narrow">
+          <div class="column-header">
+            <span>Suite Health</span>
+            <span class="mono muted">8/8 online</span>
+          </div>
+          <ul class="health-list">
+            @for (item of suiteHealth; track item.name) {
+              <li>
+                <div class="health-row">
+                  <span>{{ item.name }}</span>
+                  <span class="health-value" [class.accent]="item.tone === 'accent'">{{ item.value }}%</span>
+                </div>
+                <div class="bar">
+                  <span [class]="'bar-fill bar-' + item.tone" [style.width.%]="item.value"></span>
+                </div>
+              </li>
+            }
+          </ul>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <div class="module-chips">
+    @for (module of modules; track module) {
+      <span class="chip"><span class="chip-dot"></span>{{ module }}</span>
+    }
+  </div>
+
+</aside>

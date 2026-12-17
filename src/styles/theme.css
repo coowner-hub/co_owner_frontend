@@ -9,6 +9,10 @@
   --color-primary-hover: #193B65;
   --color-secondary: #F5B400;
   --color-secondary-hover: #E5A900;
+  --color-accent: #F26A1B;
+  --color-accent-hover: #DB5A10;
+  --color-accent-soft: #FFF1E8;
+  --color-navy-deep: #0B1F3A;
 
   /* Background */
   --color-background: #F4F6F9;
