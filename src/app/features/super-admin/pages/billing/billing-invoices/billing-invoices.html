@@ -1,0 +1,251 @@
+<article class="card table-card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Invoices</h2>
+      <p class="card-subtitle">Issued automatically when a payment succeeds</p>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <label class="search">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <path d="M20 20l-3.5-3.5" />
+      </svg>
+      <input
+        type="search"
+        placeholder="Invoice number, branch, owner or business"
+        [value]="search()"
+        (input)="set('search', $any($event.target).value)"
+        aria-label="Search invoices"
+      />
+    </label>
+    <input
+      class="input"
+      type="date"
+      aria-label="Issued from"
+      [class.filter-on]="from()"
+      [value]="from()"
+      (change)="set('from', $any($event.target).value)"
+    />
+    <input
+      class="input"
+      type="date"
+      aria-label="Issued to"
+      [class.filter-on]="to()"
+      [value]="to()"
+      (change)="set('to', $any($event.target).value)"
+    />
+  </div>
+
+  <div class="table-wrap" [class.is-loading]="loading() && rows().length">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Invoice</th>
+          <th>Issued</th>
+          <th>Billed to</th>
+          <th class="text-right">Tax</th>
+          <th class="text-right">Total</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loadError()) {
+          <tr>
+            <td colspan="6">
+              <div class="empty error">
+                {{ loadError() }}
+                <button type="button" class="btn btn-xs" (click)="load()">Try again</button>
+              </div>
+            </td>
+          </tr>
+        } @else {
+          @for (row of rows(); track row.id) {
+            <tr class="clickable" (click)="open(row.id)">
+              <td class="mono">{{ row.invoiceNumber || '—' }}</td>
+              <td class="muted nowrap">{{ formatDate(row.issuedAt) }}</td>
+              <td>
+                <span class="cell-title">{{ row.buyer?.name || row.tenant?.name || '—' }}</span>
+                <span class="cell-sub muted">{{ row.branch?.name }}</span>
+              </td>
+              <td class="text-right">
+                {{ formatMoney(toAmount(row.cgst) + toAmount(row.sgst) + toAmount(row.igst)) }}
+              </td>
+              <td class="text-right">{{ formatMoney(row.total) }}</td>
+              <td class="text-right nowrap">
+                <button
+                  type="button"
+                  class="btn btn-xs"
+                  [disabled]="downloading() === row.id"
+                  (click)="$event.stopPropagation(); pdf(row)"
+                >
+                  {{ downloading() === row.id ? '…' : 'PDF' }}
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6">
+                <div class="empty">{{ loading() ? 'Loading…' : 'No invoices match.' }}</div>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (meta(); as m) {
+    @if (m.totalPages > 1) {
+      <footer class="table-foot">
+        <span class="muted">{{ m.totalRecords }} invoices</span>
+        <div class="pager">
+          <button
+            type="button"
+            class="btn btn-xs"
+            [disabled]="!m.hasPreviousPage || loading()"
+            (click)="goToPage(m.page - 1)"
+          >
+            Previous
+          </button>
+          <span>Page {{ m.page }} of {{ m.totalPages }}</span>
+          <button
+            type="button"
+            class="btn btn-xs"
+            [disabled]="!m.hasNextPage || loading()"
+            (click)="goToPage(m.page + 1)"
+          >
+            Next
+          </button>
+        </div>
+      </footer>
+    }
+  }
+</article>
+
+@if (openId()) {
+  <div class="drawer-backdrop" (click)="close()"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-label="Invoice">
+    <header class="drawer-head">
+      <div class="drawer-title">
+        <div>
+          <strong>{{ invoice()?.invoiceNumber || 'Invoice' }}</strong>
+          <small>{{ invoice() ? formatDate(invoice()!.issuedAt) : '' }}</small>
+        </div>
+      </div>
+      <button type="button" class="icon-close" aria-label="Close" (click)="close()">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </header>
+
+    <div class="drawer-body stack">
+      @if (invoiceError()) {
+        <p class="notice danger">{{ invoiceError() }}</p>
+      } @else if (invoice(); as inv) {
+        <div class="parties">
+          <div>
+            <small class="muted">From</small>
+            <strong>{{ inv.seller?.name || '—' }}</strong>
+            @if (inv.seller?.gstin) {
+              <span class="mono">GSTIN {{ inv.seller!.gstin }}</span>
+            }
+            <span>{{ inv.seller?.address }}</span>
+          </div>
+          <div>
+            <small class="muted">Billed to</small>
+            <strong>{{ inv.buyer?.name || inv.tenant?.name || '—' }}</strong>
+            @if (inv.buyer?.gstin) {
+              <span class="mono">GSTIN {{ inv.buyer!.gstin }}</span>
+            }
+            <span>{{ inv.buyer?.address }}</span>
+            @if (inv.buyer?.email) {
+              <span>{{ inv.buyer!.email }}</span>
+            }
+          </div>
+        </div>
+
+        <table class="lines">
+          <tbody>
+            @for (line of inv.lines; track $index) {
+              <tr>
+                <td>
+                  {{ line.description
+                  }}{{ line.quantity && line.quantity !== 1 ? ' × ' + line.quantity : '' }}
+                </td>
+                <td>{{ formatMoney(line.amount) }}</td>
+              </tr>
+            }
+            <tr>
+              <td>Subtotal</td>
+              <td>{{ formatMoney(inv.subtotal) }}</td>
+            </tr>
+            @if (toAmount(inv.credit) > 0) {
+              <tr>
+                <td>Credit from previous plan</td>
+                <td>−{{ formatMoney(inv.credit) }}</td>
+              </tr>
+            }
+            <tr>
+              <td>Taxable amount</td>
+              <td>{{ formatMoney(inv.taxableAmount) }}</td>
+            </tr>
+            @if (inv.taxType === 'IGST') {
+              <tr>
+                <td>IGST {{ inv.taxRate }}%</td>
+                <td>{{ formatMoney(inv.igst) }}</td>
+              </tr>
+            } @else if (inv.taxType === 'CGST_SGST') {
+              <tr>
+                <td>CGST</td>
+                <td>{{ formatMoney(inv.cgst) }}</td>
+              </tr>
+              <tr>
+                <td>SGST</td>
+                <td>{{ formatMoney(inv.sgst) }}</td>
+              </tr>
+            }
+            <tr class="total">
+              <td>Total</td>
+              <td>{{ formatMoney(inv.total) }}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        @if (inv.tenant?.id) {
+          <a
+            class="link-btn"
+            routerLink="/super-admin/tenants"
+            [queryParams]="{ tenant: inv.tenant!.id }"
+            >Open tenant</a
+          >
+        }
+      } @else {
+        <p class="muted">Loading…</p>
+      }
+    </div>
+
+    <footer class="drawer-foot">
+      @if (invoice(); as inv) {
+        <button
+          type="button"
+          class="btn btn-sm btn-primary"
+          [disabled]="!!downloading()"
+          (click)="pdf(inv)"
+        >
+          Download PDF
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm"
+          [disabled]="!!downloading()"
+          (click)="pdf(inv, true)"
+        >
+          Open PDF
+        </button>
+      }
+      <span class="spacer"></span>
+      <button type="button" class="btn btn-sm" (click)="close()">Done</button>
+    </footer>
+  </aside>
+}

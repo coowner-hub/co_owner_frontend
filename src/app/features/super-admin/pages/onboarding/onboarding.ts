@@ -1,0 +1,292 @@
+import { Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+
+import { PaginationMeta } from '../../../../core/models/api.model';
+import { AuthService } from '../../../../core/services/auth.service';
+import { apiErrorMessage } from '../../../../shared/utils/api-error';
+import { formatDate, formatDateTime, timeAgo } from '../../../../shared/utils/date-format';
+import { Industry } from '../../models/industry.model';
+import {
+  NudgeChannel,
+  ONBOARDING_RANGES,
+  ONBOARDING_RANGE_LABELS,
+  ONBOARDING_STAGES,
+  ONBOARDING_STAGE_HINTS,
+  ONBOARDING_STAGE_LABELS,
+  OnboardingRange,
+  OnboardingRow,
+  OnboardingStage,
+  OnboardingSummary,
+} from '../../models/onboarding.model';
+import { IndustriesService } from '../../services/industries.service';
+import { OnboardingService } from '../../services/onboarding.service';
+
+/** The API's page-size limit; the board loads this many and offers "Load more". */
+const PAGE_SIZE = 100;
+
+interface Column {
+  key: OnboardingStage | 'STUCK';
+  title: string;
+  /** From `meta.columns`, so it counts tenants not loaded yet. */
+  count: number;
+  items: OnboardingRow[];
+}
+
+/** Where every new tenant is in onboarding, who is stuck, and a nudge to move them on. */
+@Component({
+  selector: 'app-super-admin-onboarding',
+  standalone: true,
+  imports: [ReactiveFormsModule, RouterLink],
+  templateUrl: './onboarding.html',
+  styleUrl: './onboarding-board.css',
+})
+export class Onboarding {
+  private readonly api = inject(OnboardingService);
+  private readonly industriesApi = inject(IndustriesService);
+  private readonly auth = inject(AuthService);
+  private readonly fb = inject(FormBuilder).nonNullable;
+
+  readonly stages = ONBOARDING_STAGES;
+  readonly stageLabels = ONBOARDING_STAGE_LABELS;
+  readonly stageHints = ONBOARDING_STAGE_HINTS;
+  readonly ranges = ONBOARDING_RANGES;
+  readonly rangeLabels = ONBOARDING_RANGE_LABELS;
+  readonly formatDate = formatDate;
+  readonly formatDateTime = formatDateTime;
+  readonly timeAgo = timeAgo;
+
+  readonly canView = this.auth.can('TENANTS', 'VIEW');
+  readonly canNudge = this.auth.can('TENANTS', 'EDIT');
+
+  readonly toast = signal('');
+  readonly toastError = signal(false);
+  private toastTimer?: ReturnType<typeof setTimeout>;
+  private searchTimer?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    // The old provisioning wizard lived at ?provision; tenants are now created on the Tenants page.
+    const route = inject(ActivatedRoute);
+    if (route.snapshot.queryParamMap.has('provision')) {
+      inject(Router).navigate(['/super-admin/tenants'], {
+        queryParams: { new: 1 },
+        replaceUrl: true,
+      });
+    }
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.toastTimer);
+      clearTimeout(this.searchTimer);
+    });
+    if (!this.canView) return;
+    this.load();
+    this.industriesApi.list().subscribe({
+      next: (list) => this.industries.set(list),
+      error: () => undefined,
+    });
+  }
+
+  // ---------- Filters ----------
+
+  readonly range = signal<OnboardingRange>('30d');
+  readonly industry = signal('');
+  readonly search = signal('');
+  readonly stuckOnly = signal(false);
+  readonly industries = signal<Industry[]>([]);
+
+  readonly hasFilters = computed(
+    () => !!this.search().trim() || !!this.industry() || this.stuckOnly(),
+  );
+
+  setRange(value: string): void {
+    this.range.set(value as OnboardingRange);
+    this.load();
+  }
+
+  setIndustry(value: string): void {
+    this.industry.set(value);
+    this.load();
+  }
+
+  setSearch(value: string): void {
+    this.search.set(value);
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.loadPipeline(), 300);
+  }
+
+  toggleStuck(): void {
+    this.stuckOnly.update((v) => !v);
+    this.loadPipeline();
+  }
+
+  clearFilters(): void {
+    this.search.set('');
+    this.industry.set('');
+    this.stuckOnly.set(false);
+    this.load();
+  }
+
+  // ---------- Data ----------
+
+  readonly summary = signal<OnboardingSummary | null>(null);
+  readonly summaryError = signal('');
+  readonly rows = signal<OnboardingRow[]>([]);
+  readonly meta = signal<PaginationMeta | null>(null);
+  readonly columnCounts = signal<Record<string, number>>({});
+  readonly loading = signal(true);
+  readonly loadError = signal('');
+
+  load(): void {
+    this.loadSummary();
+    this.loadPipeline();
+  }
+
+  loadSummary(): void {
+    this.summaryError.set('');
+    this.api.summary(this.range(), this.industry()).subscribe({
+      next: (s) => this.summary.set(s),
+      error: (err) =>
+        this.summaryError.set(apiErrorMessage(err, 'Couldn’t load the onboarding figures.')),
+    });
+  }
+
+  loadPipeline(page = 1): void {
+    this.loading.set(true);
+    this.loadError.set('');
+    this.api
+      .pipeline({
+        range: this.range(),
+        industry: this.industry(),
+        search: this.search().trim(),
+        stuck: this.stuckOnly() || undefined,
+        page,
+        limit: PAGE_SIZE,
+      })
+      .subscribe({
+        next: ({ data, meta, columns }) => {
+          this.rows.set(page === 1 ? data : [...this.rows(), ...data]);
+          this.meta.set(meta);
+          this.columnCounts.set(columns);
+          this.loading.set(false);
+          // Keep the open drawer in step with the fresh data.
+          const open = this.selected();
+          if (open)
+            this.selected.set(this.rows().find((r) => r.tenantId === open.tenantId) ?? open);
+        },
+        error: (err) => {
+          this.loadError.set(apiErrorMessage(err, 'Couldn’t load the pipeline.'));
+          this.loading.set(false);
+        },
+      });
+  }
+
+  /** One column per stage plus "Stuck"; stuck tenants only show in the Stuck column. */
+  readonly columns = computed<Column[]>(() => {
+    const rows = this.rows();
+    const counts = this.columnCounts();
+    const stageColumns: Column[] = ONBOARDING_STAGES.map((stage) => {
+      const items = rows.filter((r) => r.stage === stage && !r.stuck);
+      return {
+        key: stage,
+        title: ONBOARDING_STAGE_LABELS[stage],
+        count: counts[stage] ?? items.length,
+        items,
+      };
+    });
+    const stuck = rows.filter((r) => r.stuck);
+    return [
+      ...stageColumns,
+      {
+        key: 'STUCK',
+        title: 'Stuck',
+        count: counts['STUCK'] ?? counts['stuck'] ?? stuck.length,
+        items: stuck,
+      },
+    ];
+  });
+
+  readonly kpis = computed(() => {
+    const s = this.summary();
+    const counts = this.columnCounts();
+    return {
+      signedUp: s?.signedUp ?? this.meta()?.totalRecords ?? null,
+      activationRate: s?.activationRate ?? null,
+      daysToFirstBill: s?.daysToFirstBill ?? null,
+      stuck: s?.stuck ?? (counts['STUCK'] as number | undefined) ?? null,
+    };
+  });
+
+  /** The card's badge: days since sign-up, coloured by how worried to be. */
+  waiting(row: OnboardingRow): { text: string; tone: string } {
+    const days = row.daysSinceSignup;
+    const text = days === null ? '—' : days === 0 ? 'Today' : days === 1 ? 'Day 1' : `Day ${days}`;
+    if (row.stuck) return { text, tone: 'danger' };
+    if (row.stage === 'ACTIVE') return { text, tone: 'success' };
+    if (days !== null && days >= 3) return { text, tone: 'warning' };
+    return { text, tone: 'neutral' };
+  }
+
+  stageIndex(stage: OnboardingStage): number {
+    return ONBOARDING_STAGES.indexOf(stage);
+  }
+
+  // ---------- Detail + nudge ----------
+
+  readonly selected = signal<OnboardingRow | null>(null);
+  readonly nudging = signal(false);
+  readonly nudgeError = signal('');
+  /** The API refused because of the 24-hour limit; offer to send anyway. */
+  readonly needsForce = signal(false);
+
+  readonly nudgeForm = this.fb.group({
+    channel: ['BOTH' as NudgeChannel],
+    note: ['', Validators.maxLength(500)],
+  });
+
+  open(row: OnboardingRow): void {
+    this.selected.set(row);
+    this.nudgeForm.reset({ channel: 'BOTH', note: '' });
+    this.nudgeError.set('');
+    this.needsForce.set(false);
+  }
+
+  @HostListener('document:keydown.escape')
+  closeDetail(): void {
+    this.selected.set(null);
+  }
+
+  nudge(force = false): void {
+    const row = this.selected();
+    if (!row?.tenantId || this.nudging()) return;
+    const { channel, note } = this.nudgeForm.getRawValue();
+    this.nudging.set(true);
+    this.nudgeError.set('');
+    this.api
+      .nudge(row.tenantId, { channel, note: note.trim() || undefined, ...(force ? { force } : {}) })
+      .subscribe({
+        next: () => {
+          this.nudging.set(false);
+          this.needsForce.set(false);
+          this.showToast(`${row.name} nudged about: ${row.nextStep || 'their next step'}`);
+          this.loadPipeline();
+        },
+        error: (err) => {
+          this.nudging.set(false);
+          const conflict = err instanceof HttpErrorResponse && err.status === 409;
+          this.needsForce.set(conflict && row.stage !== 'ACTIVE');
+          this.nudgeError.set(apiErrorMessage(err, 'Couldn’t send the nudge.'));
+        },
+      });
+  }
+
+  telLink(phone: string): string {
+    return 'tel:' + phone.replace(/\s/g, '');
+  }
+
+  private showToast(message: string, error = false): void {
+    clearTimeout(this.toastTimer);
+    this.toast.set(message);
+    this.toastError.set(error);
+    this.toastTimer = setTimeout(() => this.toast.set(''), 3500);
+  }
+}

@@ -1,0 +1,67 @@
+/* ---------- Toolbar & table ---------- */
+
+.toolbar .city {
+  width: 140px;
+  height: 34px;
+}
+
+.clickable {
+  cursor: pointer;
+}
+
+.clickable:hover td,
+.selected td {
+  background: var(--color-surface-secondary);
+}
+
+.clickable:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.inactive td {
+  opacity: 0.6;
+}
+
+.cell-title .badge {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.table td .cell-sub {
+  display: block;
+}
+
+/* ---------- Selection ---------- */
+
+.check-col {
+  width: 36px;
+  padding-right: 0 !important;
+}
+
+.check-col input {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: var(--color-primary);
+}
+
+.checked td {
+  background: var(--color-selected);
+}
+
+.bulk-bar {
+  position: sticky;
+  top: 8px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-selected-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md, 0 4px 14px rgba(0, 0, 0, 0.08));
+  font-size: var(--fs-base);
+}

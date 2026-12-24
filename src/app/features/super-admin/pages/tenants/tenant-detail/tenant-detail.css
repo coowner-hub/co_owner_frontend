@@ -1,0 +1,332 @@
+.drawer.wide {
+  width: min(760px, 100%);
+}
+
+.drawer-badges {
+  margin: 0;
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.totals > div {
+  padding: 10px 14px;
+  background: var(--color-surface);
+}
+
+.totals span {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--color-text-secondary);
+}
+
+.totals strong {
+  font-size: var(--fs-xl);
+}
+
+.totals small {
+  margin-left: 2px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.totals .warn strong {
+  color: var(--color-danger);
+}
+
+.facts {
+  margin: 0;
+}
+
+.facts .wide {
+  grid-column: 1 / -1;
+}
+
+.pre {
+  white-space: pre-wrap;
+}
+
+.small {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.confirm-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-secondary);
+}
+
+.confirm-box p {
+  margin: 0;
+  font-size: var(--fs-base);
+}
+
+.stack-sm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.password-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.password-row strong {
+  font-size: var(--fs-lg);
+}
+
+.branch {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.branch-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.branch-head strong {
+  margin-right: 8px;
+  font-size: var(--fs-md);
+}
+
+.branch-head small {
+  margin-right: 8px;
+  font-size: var(--fs-sm);
+  color: var(--color-text-secondary);
+}
+
+.plan-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: var(--fs-base);
+}
+
+.branch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.drawer-foot {
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.compact th,
+.compact td {
+  padding: 9px 10px;
+  font-size: var(--fs-sm);
+}
+
+.note-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.note-form textarea {
+  height: auto;
+  padding: 10px 12px;
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notes li {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-secondary);
+}
+
+.notes p {
+  margin: 0 0 4px;
+  font-size: var(--fs-base);
+  line-height: 1.5;
+}
+
+.notes small {
+  font-size: var(--fs-sm);
+}
+
+.btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+@media (max-width: 640px) {
+  .totals {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.radio-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-base);
+  cursor: pointer;
+}
+
+.password-row .input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---------- View as tenant ---------- */
+
+.snapshot {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-secondary);
+}
+
+.snapshot h3 {
+  margin: 4px 0 0;
+}
+
+.snapshot-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.snapshot-head div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.snapshot-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+}
+
+.snapshot-grid .wide {
+  grid-column: 1 / -1;
+}
+
+.snapshot-grid dt {
+  font-size: var(--fs-xs);
+  color: var(--color-text-secondary);
+}
+
+.snapshot-grid dd {
+  margin: 2px 0 0;
+  font-size: var(--fs-base);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.snapshot-branches {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.snapshot-branches li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: var(--fs-sm);
+}
+
+.snapshot-branch-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-base);
+}
+
+.delete-box {
+  border-color: var(--color-danger);
+}
+
+/* ---------- Branch autopay and view-as sessions ---------- */
+
+.autopay-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: var(--fs-base);
+}
+
+.sessions-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.sessions-head p {
+  margin: 0;
+}
+
+.session-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.session-row > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

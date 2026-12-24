@@ -1,0 +1,242 @@
+<section class="page">
+
+  <!-- Header -->
+  <div class="page-header">
+    <div>
+      <h1>Dashboard</h1>
+      <p>Revenue, growth and risk across all tenants</p>
+    </div>
+
+    <div class="page-actions">
+      @if (canView) {
+        <select class="select select-sm" aria-label="Compare key figures over" [value]="range()" (change)="setRange($any($event.target).value)">
+          @for (option of ranges; track option) {
+            <option [value]="option">{{ rangeLabels[option] }}</option>
+          }
+        </select>
+      }
+      @if (canCreate) {
+        <a routerLink="/super-admin/tenants" [queryParams]="{ new: 1 }" class="btn btn-dark btn-sm">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          Add tenant
+        </a>
+      }
+    </div>
+  </div>
+
+  @if (!canView) {
+    <p class="notice">You don’t have access to the dashboard. Ask a super admin to grant you Dashboard view.</p>
+  } @else {
+
+    @if (summaryError()) {
+      <p class="notice danger">
+        {{ summaryError() }}
+        <button type="button" class="btn btn-xs" (click)="loadSummary()">Try again</button>
+      </p>
+    }
+
+    <!-- KPIs -->
+    <div class="kpi-grid">
+      @for (kpi of kpis(); track kpi.label; let first = $first) {
+        <a class="card kpi" [class.kpi-featured]="first" [routerLink]="kpi.link?.path" [queryParams]="kpi.link?.query">
+          <div class="kpi-top">
+            <span class="kpi-label">{{ kpi.label }}</span>
+            <span class="kpi-icon" [class.danger]="kpi.icon === 'overdue'">
+              @switch (kpi.icon) {
+                @case ('mrr') {
+                  <svg class="icon" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6 12h.01M18 12h.01" /></svg>
+                }
+                @case ('tenants') {
+                  <svg class="icon" viewBox="0 0 24 24"><path d="M3 21V7l7-4v18" /><path d="M10 21V9l11 4v8" /><path d="M6 9h1M6 13h1M6 17h1" /></svg>
+                }
+                @case ('churn') {
+                  <svg class="icon" viewBox="0 0 24 24"><path d="M3 7l6 6 4-4 8 8" /><path d="M15 17h6v-6" /></svg>
+                }
+                @case ('overdue') {
+                  <svg class="icon" viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></svg>
+                }
+              }
+            </span>
+          </div>
+          <strong class="kpi-value">{{ kpi.value }}</strong>
+          <span [class]="'kpi-note ' + kpi.tone">{{ kpi.note }}</span>
+        </a>
+      }
+    </div>
+
+    <!-- MRR movement + at-risk tenants -->
+    <div class="grid grid-wide">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">MRR movement</h2>
+            <p class="card-subtitle">MRR at the end of each month, last 6 months</p>
+          </div>
+          @if (latest(); as l) {
+            <span class="badge no-dot" [class.badge-accent]="l.net >= 0" [class.badge-danger]="l.net < 0">
+              Net {{ l.net >= 0 ? '+' : '' }}{{ compact(l.net) }} in {{ l.month }}{{ l.partial ? ' so far' : '' }}
+            </span>
+          }
+        </div>
+
+        @if (movementError()) {
+          <div class="empty error">
+            {{ movementError() }}
+            <button type="button" class="btn btn-xs" (click)="loadMovement()">Try again</button>
+          </div>
+        } @else if (movement()) {
+          @if (chart(); as c) {
+            <div class="line-chart">
+              <svg [attr.viewBox]="'0 0 ' + c.width + ' ' + c.height" role="img"
+                   aria-label="Monthly recurring revenue over the last six months">
+                <defs>
+                  <linearGradient id="mrr-fill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#F26A1B" stop-opacity="0.22" />
+                    <stop offset="100%" stop-color="#F26A1B" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                @for (line of c.gridlines; track line.value) {
+                  <line class="grid-line" x1="0" [attr.x2]="c.width" [attr.y1]="line.y" [attr.y2]="line.y" />
+                  <text class="grid-label" x="2" [attr.y]="line.y - 4">{{ line.label }}</text>
+                }
+                <path class="area" [attr.d]="c.area" fill="url(#mrr-fill)" />
+                <path class="line" [attr.d]="c.line" />
+                @for (p of c.points; track p.label; let last = $last) {
+                  <circle class="point" [class.point-last]="last" [attr.cx]="p.x" [attr.cy]="p.y" [attr.r]="last ? 6 : 4.5">
+                    <title>{{ p.label }}: {{ formatMoney(p.amount) }} MRR{{ p.partial ? ' so far' : '' }}</title>
+                  </circle>
+                  <text class="point-label" [class.point-label-last]="last" [attr.x]="p.x" [attr.y]="p.y - 12">{{ compact(p.amount) }}</text>
+                }
+              </svg>
+
+              <div class="chart-axis" [style.grid-template-columns]="'repeat(' + c.points.length + ', 1fr)'">
+                @for (p of c.points; track p.label) {
+                  <div>
+                    <span class="axis-month">{{ p.month }}{{ p.partial ? ' (so far)' : '' }}</span>
+                    @if (p.change !== null) {
+                      <span class="change" [class.down]="p.change < 0">
+                        {{ p.change >= 0 ? '▲' : '▼' }} {{ p.change > 0 ? '+' : '' }}{{ p.change }}%
+                      </span>
+                    } @else {
+                      <span class="change neutral">—</span>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+
+            @if (latest(); as l) {
+              <div class="chart-legend">
+                <span class="legend-title">{{ l.label }}{{ l.partial ? ' so far' : '' }}</span>
+                <span>New <strong class="positive">+{{ compact(l.new) }}</strong></span>
+                <span>Expansion <strong class="positive">+{{ compact(l.expansion) }}</strong></span>
+                <span>Contraction <strong [class.negative]="l.contraction > 0">-{{ compact(l.contraction) }}</strong></span>
+                <span>Churn <strong [class.negative]="l.churn > 0">-{{ compact(l.churn) }}</strong></span>
+              </div>
+            }
+          } @else {
+            <div class="empty">No subscription history yet.</div>
+          }
+        } @else {
+          <div class="empty">Loading MRR…</div>
+        }
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">At-risk tenants</h2>
+            @if (atRiskTotal() > (atRisk()?.length ?? 0)) {
+              <p class="card-subtitle">Top {{ atRisk()!.length }} of {{ atRiskTotal() }}</p>
+            }
+          </div>
+          <a routerLink="/super-admin/tenants" class="card-link">Tenants</a>
+        </div>
+
+        @if (atRiskError()) {
+          <div class="empty error">
+            {{ atRiskError() }}
+            <button type="button" class="btn btn-xs" (click)="loadAtRisk()">Try again</button>
+          </div>
+        } @else if (atRisk(); as rows) {
+          <ul class="risk-list">
+            @for (row of rows; track row.tenantId || $index) {
+              <li [attr.title]="riskTitle(row)">
+                <div>
+                  @if (row.tenantId) {
+                    <a class="tenant-name" routerLink="/super-admin/tenants" [queryParams]="{ tenant: row.tenantId }">{{ row.name }}</a>
+                  } @else {
+                    <strong>{{ row.name }}</strong>
+                  }
+                  <small>{{ riskReason(row) }}</small>
+                </div>
+                <span [class]="'badge no-dot ' + riskBadges[row.level].css">{{ riskBadges[row.level].label }}</span>
+              </li>
+            } @empty {
+              <li class="muted">No tenant is at risk right now.</li>
+            }
+          </ul>
+        } @else {
+          <div class="empty">Loading…</div>
+        }
+      </article>
+    </div>
+
+    <!-- Revenue by industry + tenants by plan -->
+    <div class="grid grid-half">
+      <article class="card">
+        <div class="card-header">
+          <h2 class="card-title">Revenue by industry</h2>
+          <a routerLink="/super-admin/industries" class="card-link">Industries</a>
+        </div>
+        @if (industriesError()) {
+          <div class="empty error">
+            {{ industriesError() }}
+            <button type="button" class="btn btn-xs" (click)="loadIndustries()">Try again</button>
+          </div>
+        } @else if (industries()) {
+          <ul class="industry-list">
+            @for (row of industryRows(); track row.code || row.name; let first = $first) {
+              <li [class.lead]="first" [attr.title]="formatMoney(row.mrr) + ' MRR · ' + row.activeTenants + ' active tenants'">
+                <span class="industry-name">{{ row.name }}</span>
+                <div class="progress"><span [style.width.%]="row.percent"></span></div>
+                <span class="industry-value">{{ row.percent }}%</span>
+              </li>
+            } @empty {
+              <li class="muted">No revenue yet.</li>
+            }
+          </ul>
+        } @else {
+          <div class="empty">Loading…</div>
+        }
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <h2 class="card-title">Tenants by plan</h2>
+          <a routerLink="/super-admin/plans" class="card-link">Plans</a>
+        </div>
+        @if (plansError()) {
+          <div class="empty error">
+            {{ plansError() }}
+            <button type="button" class="btn btn-xs" (click)="loadPlans()">Try again</button>
+          </div>
+        } @else if (plans()) {
+          <ul class="plan-list">
+            @for (row of planRows(); track row.id) {
+              <li [class.lead]="row.lead" [attr.title]="planTitle(row)">
+                <span>{{ row.name }}</span>
+                <span class="plan-count">{{ row.tenants }}</span>
+              </li>
+            } @empty {
+              <li class="muted">No plans yet.</li>
+            }
+          </ul>
+        } @else {
+          <div class="empty">Loading…</div>
+        }
+      </article>
+    </div>
+  }
+
+</section>

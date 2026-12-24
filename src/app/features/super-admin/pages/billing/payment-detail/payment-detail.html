@@ -1,0 +1,333 @@
+<div class="drawer-backdrop" (click)="closed.emit()"></div>
+<aside class="drawer" role="dialog" aria-modal="true" aria-label="Payment">
+  <header class="drawer-head">
+    <div class="drawer-title">
+      <div>
+        @if (detail(); as d) {
+          <strong>{{ formatMoney(d.amount) }} · {{ d.branch?.name ?? 'Payment' }}</strong>
+          <small>{{ d.tenant?.name }}{{ d.referenceNo ? ' · Ref ' + d.referenceNo : '' }}</small>
+        } @else {
+          <strong>Payment</strong>
+        }
+      </div>
+    </div>
+    <button type="button" class="icon-close" aria-label="Close" (click)="closed.emit()">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+    </button>
+  </header>
+
+  <div class="drawer-body stack">
+    @if (loadError()) {
+      <p class="notice danger">
+        {{ loadError() }}
+        <button type="button" class="btn btn-xs" (click)="load()">Try again</button>
+      </p>
+    } @else if (detail(); as d) {
+      <div class="drawer-badges">
+        <span [class]="'badge no-dot badge-' + tone(d.status)">{{
+          statusLabels[d.status] ?? d.status
+        }}</span>
+        <span class="badge no-dot badge-neutral">{{ methodLabel(d.method) }}</span>
+        @if (d.invoiceNumber) {
+          <span class="badge no-dot badge-info">{{ d.invoiceNumber }}</span>
+        }
+      </div>
+
+      <dl class="facts">
+        <div>
+          <dt>Amount</dt>
+          <dd>{{ formatMoney(d.amount) }}</dd>
+        </div>
+        <div>
+          <dt>Tax</dt>
+          <dd>{{ formatMoney(d.taxAmount) }}</dd>
+        </div>
+        <div>
+          <dt>Refunded</dt>
+          <dd>{{ formatMoney(d.refundedAmount) }}</dd>
+        </div>
+        <div>
+          <dt>Net</dt>
+          <dd>{{ formatMoney(d.netAmount) }}</dd>
+        </div>
+        <div>
+          <dt>Plan</dt>
+          <dd>
+            {{ d.planName || '—' }}{{ d.billingCycle ? ' · ' + d.billingCycle.toLowerCase() : '' }}
+          </dd>
+        </div>
+        <div>
+          <dt>Subscription</dt>
+          <dd>{{ d.subscriptionStatus || '—' }}</dd>
+        </div>
+        <div>
+          <dt>Created</dt>
+          <dd>{{ formatDateTime(d.createdAt) }}</dd>
+        </div>
+        <div>
+          <dt>Paid</dt>
+          <dd>{{ formatDateTime(d.paidAt, 'Not yet') }}</dd>
+        </div>
+        @if (d.verifiedAt || d.verificationNotes) {
+          <div>
+            <dt>Verified</dt>
+            <dd>
+              {{ formatDateTime(d.verifiedAt) }}{{ d.verifiedBy ? ' by ' + d.verifiedBy : '' }}
+            </dd>
+          </div>
+          <div>
+            <dt>Notes</dt>
+            <dd>{{ d.verificationNotes || '—' }}</dd>
+          </div>
+        }
+      </dl>
+
+      @if (d.tenant?.id) {
+        <a
+          class="link-btn"
+          routerLink="/super-admin/tenants"
+          [queryParams]="{ tenant: d.tenant!.id }"
+        >
+          Open {{ d.tenant!.name }}
+        </a>
+      }
+
+      <!-- Verify / reject -->
+      @if (action() === 'verify' || action() === 'reject') {
+        <div class="box" [class.danger-box]="action() === 'reject'">
+          <h3>{{ action() === 'verify' ? 'Verify this payment?' : 'Reject this payment?' }}</h3>
+          <p class="muted">
+            @if (action() === 'verify') {
+              The payment is marked paid, its subscription starts and the invoice is issued.
+            } @else {
+              The payment is marked failed and any payment link is cancelled.
+            }
+          </p>
+          <form [formGroup]="notesForm" (ngSubmit)="confirm()" novalidate>
+            <label class="field">
+              <span>{{
+                action() === 'verify' ? 'Notes (optional)' : 'Why are you rejecting it?'
+              }}</span>
+              <textarea class="input" rows="2" formControlName="notes" maxlength="500"></textarea>
+              @if (action() === 'reject' && rejectInvalid()) {
+                <small class="error">Give a reason of at least 3 characters.</small>
+              }
+            </label>
+          </form>
+          <div class="row-actions">
+            <button type="button" class="btn btn-sm" (click)="action.set(null)">Cancel</button>
+            <button
+              type="button"
+              class="btn btn-sm"
+              [class.btn-primary]="action() === 'verify'"
+              [class.btn-danger]="action() === 'reject'"
+              [disabled]="busy()"
+              (click)="confirm()"
+            >
+              {{ busy() ? 'Saving…' : action() === 'verify' ? 'Verify payment' : 'Reject payment' }}
+            </button>
+          </div>
+        </div>
+      }
+
+      <!-- Refund -->
+      @if (action() === 'refund') {
+        <div class="box danger-box">
+          <h3>Record a refund</h3>
+          <p class="muted">
+            This only records money you returned by hand. A full refund also cancels the
+            subscription it paid for.
+          </p>
+          <form class="stack" [formGroup]="refundForm" (ngSubmit)="confirm()" novalidate>
+            <label class="switch-row">
+              <input type="checkbox" formControlName="full" />
+              <span
+                ><strong>Refund everything left ({{ formatMoney(refundable(d)) }})</strong></span
+              >
+            </label>
+            @if (!refundForm.controls.full.value) {
+              <label class="field">
+                <span>Amount</span>
+                <input
+                  class="input"
+                  type="number"
+                  min="0.01"
+                  [max]="refundable(d)"
+                  step="0.01"
+                  formControlName="amount"
+                />
+                @if (
+                  refundForm.controls.amount.touched &&
+                  (refundForm.controls.amount.value <= 0 ||
+                    refundForm.controls.amount.value > refundable(d))
+                ) {
+                  <small class="error">Between ₹0.01 and {{ formatMoney(refundable(d)) }}.</small>
+                }
+              </label>
+            }
+            <div class="form-row">
+              <label class="field">
+                <span>Refunded by</span>
+                <select class="select" formControlName="method">
+                  @for (m of methods; track m) {
+                    <option [value]="m">{{ methodLabels[m] }}</option>
+                  }
+                </select>
+              </label>
+              <label class="field">
+                <span>Refund date (optional)</span>
+                <input class="input" type="date" formControlName="refundedAt" />
+              </label>
+            </div>
+            <label class="field">
+              <span>Reference (optional)</span>
+              <input class="input" formControlName="referenceNo" maxlength="120" />
+            </label>
+            <label class="field">
+              <span>Reason</span>
+              <textarea class="input" rows="2" formControlName="reason" maxlength="500"></textarea>
+              @if (refundForm.controls.reason.invalid && refundForm.controls.reason.touched) {
+                <small class="error">Give a reason of at least 5 characters.</small>
+              }
+            </label>
+          </form>
+          <div class="row-actions">
+            <button type="button" class="btn btn-sm" (click)="action.set(null)">Cancel</button>
+            <button
+              type="button"
+              class="btn btn-sm btn-danger"
+              [disabled]="busy()"
+              (click)="confirm()"
+            >
+              {{ busy() ? 'Saving…' : 'Record refund' }}
+            </button>
+          </div>
+        </div>
+      }
+
+      <!-- Payment link -->
+      @if (d.status === 'PENDING' && canEdit && !action()) {
+        <div class="box">
+          <h3>Razorpay payment link</h3>
+          @if (link() ?? (d.paymentLinkUrl ? { url: d.paymentLinkUrl } : null); as l) {
+            <div class="link-row">
+              <input class="input mono" readonly [value]="l.url" aria-label="Payment link" />
+              <button type="button" class="btn btn-sm" (click)="copy(l.url)">Copy</button>
+            </div>
+            <small class="muted"
+              >Valid 14 days. When it’s paid, the subscription starts and the invoice is
+              issued.</small
+            >
+          } @else {
+            <p class="muted">Let the tenant pay online. The link is valid for 14 days.</p>
+            <label class="switch-row">
+              <input
+                type="checkbox"
+                [checked]="notifyTenant()"
+                (change)="notifyTenant.set($any($event.target).checked)"
+              />
+              <span>Send it to the tenant by e-mail and SMS</span>
+            </label>
+            <div class="row-actions">
+              <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="createLink()">
+                {{ busy() ? 'Creating…' : 'Create payment link' }}
+              </button>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Invoice -->
+      <section class="stack">
+        <h3 class="section-label">Invoice</h3>
+        @if (d.invoice; as inv) {
+          <p class="small">
+            <strong>{{ inv.invoiceNumber }}</strong> · {{ formatDate(inv.issuedAt) }} ·
+            {{ formatMoney(inv.total) }}
+          </p>
+          <div class="link-row">
+            <button type="button" class="btn btn-sm" (click)="pdf(inv.id, inv.invoiceNumber)">
+              Download PDF
+            </button>
+            <button type="button" class="btn btn-sm" (click)="pdf(inv.id, inv.invoiceNumber, true)">
+              Open
+            </button>
+          </div>
+        } @else if (d.invoiceId) {
+          <div class="link-row">
+            <button
+              type="button"
+              class="btn btn-sm"
+              (click)="pdf(d.invoiceId!, d.invoiceNumber ?? '')"
+            >
+              Download PDF
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm"
+              (click)="pdf(d.invoiceId!, d.invoiceNumber ?? '', true)"
+            >
+              Open
+            </button>
+          </div>
+        } @else if (d.status === 'SUCCESS' || d.status === 'PARTIALLY_REFUNDED') {
+          <p class="muted small">
+            No invoice yet. Payments from before billing existed need one issued.
+          </p>
+          @if (canEdit) {
+            <div>
+              <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="issueInvoice()">
+                Issue invoice
+              </button>
+            </div>
+          }
+        } @else {
+          <p class="muted small">Issued automatically once the payment succeeds.</p>
+        }
+      </section>
+
+      <!-- Refunds -->
+      @if (d.refunds.length) {
+        <section class="stack">
+          <h3 class="section-label">Refunds</h3>
+          <ul class="history">
+            @for (r of d.refunds; track r.id || $index) {
+              <li>
+                <strong>{{ formatMoney(r.amount) }}</strong> · {{ methodLabel(r.method) }}
+                {{ r.referenceNo ? '· Ref ' + r.referenceNo : '' }}
+                <small class="muted"
+                  >{{ formatDate(r.refundedAt) }}{{ r.by ? ' · ' + r.by : '' }} —
+                  {{ r.reason }}</small
+                >
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    } @else {
+      <p class="muted">Loading…</p>
+    }
+  </div>
+
+  <footer class="drawer-foot">
+    @if (detail(); as d) {
+      @if (!action()) {
+        @if (d.status === 'PENDING' && canEdit) {
+          <button type="button" class="btn btn-sm btn-primary" (click)="ask('verify')">
+            Verify
+          </button>
+          <button type="button" class="btn btn-sm danger" (click)="ask('reject')">Reject</button>
+        }
+        @if (
+          (d.status === 'SUCCESS' || d.status === 'PARTIALLY_REFUNDED') &&
+          canRefund &&
+          refundable(d) > 0
+        ) {
+          <button type="button" class="btn btn-sm danger" (click)="ask('refund')">Refund</button>
+        }
+      }
+    }
+    <span class="spacer"></span>
+    <button type="button" class="btn btn-sm" (click)="closed.emit()">Done</button>
+  </footer>
+</aside>

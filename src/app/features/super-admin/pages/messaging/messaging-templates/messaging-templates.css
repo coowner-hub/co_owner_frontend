@@ -1,0 +1,76 @@
+.card-header .page-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.toolbar {
+  padding: 0 16px 12px;
+}
+
+.cell-sub {
+  display: block;
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.nowrap .btn + .btn {
+  margin-left: 4px;
+}
+
+.negative {
+  color: var(--color-danger);
+}
+
+
+fieldset.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(37, 211, 102, 0.08);
+  border: 1px solid rgba(37, 211, 102, 0.3);
+}
+
+.preview p {
+  margin: 0;
+  white-space: pre-wrap;
+  font-size: var(--fs-base);
+}
+
+
+.switch-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.switch-row input {
+  margin-top: 3px;
+}
+
+.switch-row span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.field.narrow {
+  max-width: 200px;
+}

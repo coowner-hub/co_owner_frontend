@@ -1,0 +1,183 @@
+<section class="page">
+  <div class="page-header">
+    <div>
+      <h1>My account</h1>
+      <p>Your profile, password and signed-in devices</p>
+    </div>
+  </div>
+
+  <div class="account-grid">
+    <article class="card stack account-card">
+      <h2 class="card-title">Profile</h2>
+      @if (user(); as u) {
+        <dl class="facts">
+          <div>
+            <dt>Name</dt>
+            <dd>{{ u.name }}</dd>
+          </div>
+          <div>
+            <dt>E-mail</dt>
+            <dd>{{ u.email }}</dd>
+          </div>
+          <div>
+            <dt>Role</dt>
+            <dd>{{ roleLabel() }}</dd>
+          </div>
+          <div>
+            <dt>Status</dt>
+            <dd>{{ u.status || '—' }}</dd>
+          </div>
+        </dl>
+      }
+    </article>
+
+    <article class="card stack account-card">
+      <h2 class="card-title">Change password</h2>
+      <form class="stack" [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate>
+        <label class="field">
+          <span>Current password</span>
+          <input
+            class="input"
+            type="password"
+            formControlName="currentPassword"
+            autocomplete="current-password"
+          />
+          @if (invalid('currentPassword')) {
+            <small class="error">Enter your current password.</small>
+          }
+          @if (passwordErrors()['currentPassword']; as e) {
+            <small class="error">{{ e }}</small>
+          }
+        </label>
+        <label class="field">
+          <span>New password</span>
+          <input
+            class="input"
+            type="password"
+            formControlName="newPassword"
+            autocomplete="new-password"
+          />
+          @if (invalid('newPassword')) {
+            <small class="error"
+              >8–128 characters with upper and lower case letters, a number and a symbol.</small
+            >
+          }
+          @if (passwordErrors()['newPassword']; as e) {
+            <small class="error">{{ e }}</small>
+          }
+        </label>
+        <label class="field">
+          <span>Confirm new password</span>
+          <input
+            class="input"
+            type="password"
+            formControlName="confirmPassword"
+            autocomplete="new-password"
+          />
+          @if (passwordForm.controls.confirmPassword.touched && mismatch()) {
+            <small class="error">The passwords don’t match.</small>
+          }
+        </label>
+        @if (passwordMessage()) {
+          <p class="notice">{{ passwordMessage() }}</p>
+        }
+        <div class="form-actions">
+          <button type="submit" class="btn btn-sm btn-primary" [disabled]="savingPassword()">
+            {{ savingPassword() ? 'Saving…' : 'Change password' }}
+          </button>
+        </div>
+      </form>
+    </article>
+  </div>
+
+  <article class="card table-card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Signed-in devices</h2>
+        <p class="card-subtitle">Sign out a device you don’t recognise, or every device at once</p>
+      </div>
+      <div class="page-actions">
+        @if (confirmAll()) {
+          <span class="muted small">Sign out of every device, this one too?</span>
+          <button type="button" class="btn btn-sm" (click)="confirmAll.set(false)">Cancel</button>
+          <button
+            type="button"
+            class="btn btn-sm btn-danger"
+            [disabled]="signingOutAll()"
+            (click)="signOutEverywhere()"
+          >
+            {{ signingOutAll() ? 'Signing out…' : 'Sign out everywhere' }}
+          </button>
+        } @else {
+          <button type="button" class="btn btn-sm danger" (click)="confirmAll.set(true)">
+            Sign out everywhere
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Device</th>
+            <th>IP address</th>
+            <th>Signed in</th>
+            <th>Expires</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (sessionsError()) {
+            <tr>
+              <td colspan="5">
+                <div class="empty error">
+                  {{ sessionsError() }}
+                  <button type="button" class="btn btn-xs" (click)="loadSessions()">
+                    Try again
+                  </button>
+                </div>
+              </td>
+            </tr>
+          } @else if (sessions(); as list) {
+            @for (s of list; track s.sessionId) {
+              <tr>
+                <td>
+                  <span class="cell-title">{{ deviceName(s.userAgent) }}</span>
+                  @if (s.isCurrentSession) {
+                    <span class="badge no-dot badge-success">This device</span>
+                  }
+                </td>
+                <td class="mono">{{ s.ipAddress || '—' }}</td>
+                <td class="muted">{{ timeAgo(s.createdAt) }}</td>
+                <td class="muted">{{ formatDateTime(s.expiresAt) }}</td>
+                <td class="text-right">
+                  <button
+                    type="button"
+                    class="btn btn-xs danger"
+                    [disabled]="revoking() === s.sessionId"
+                    (click)="revoke(s)"
+                  >
+                    {{ s.isCurrentSession ? 'Sign out' : 'Revoke' }}
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="muted">No active sessions.</td>
+              </tr>
+            }
+          } @else {
+            <tr>
+              <td colspan="5" class="muted">Loading…</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </article>
+
+  @if (toast()) {
+    <div class="toast" [class.error]="toastError()" role="status">{{ toast() }}</div>
+  }
+</section>

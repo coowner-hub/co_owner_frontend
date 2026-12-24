@@ -1,0 +1,30 @@
+<div class="drawer-backdrop dialog-backdrop" (click)="closed.emit()"></div>
+<div class="confirm branch-dialog" role="dialog" aria-modal="true" [attr.aria-label]="isEdit() ? 'Edit branch' : 'Add branch'">
+  <h2>{{ isEdit() ? 'Edit ' + branch()!.name : 'Add branch' }}</h2>
+  @if (!isEdit()) {
+    <p>Each branch has its own subscription.</p>
+  }
+
+  @if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+
+  <div class="stack">
+    @if (loading()) {
+      <p class="muted">Loading the branch…</p>
+    }
+    <app-branch-fields [form]="form" [submitted]="submitted()" [errors]="fieldErrors()" />
+
+    @if (!isEdit()) {
+      <h3 class="section-label">Subscription</h3>
+      <app-subscription-fields [form]="subscription" [plans]="activePlans()" [trialAvailable]="trialAvailable()"
+                               [submitted]="submitted()" [errors]="fieldErrors()" />
+    }
+  </div>
+
+  <div class="confirm-actions">
+    <button type="button" class="btn btn-sm" (click)="closed.emit()">Cancel</button>
+    <button type="button" class="btn btn-sm btn-primary" [disabled]="busy() || loading() || (isEdit() && !form.dirty)"
+            (click)="submit()">
+      {{ busy() ? 'Saving…' : isEdit() ? 'Save branch' : 'Add branch' }}
+    </button>
+  </div>
+</div>

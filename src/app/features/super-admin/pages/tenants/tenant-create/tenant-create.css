@@ -1,0 +1,12 @@
+.drawer.wide {
+  width: min(620px, 100%);
+}
+
+.section-label {
+  margin: 6px 0 -4px;
+}
+
+.small {
+  align-self: flex-start;
+  font-size: var(--fs-sm);
+}

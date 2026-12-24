@@ -1,0 +1,352 @@
+<section class="page">
+
+  <div class="page-header">
+    <div>
+      <h1>Staff &amp; roles</h1>
+      <p>Who can do what in the platform admin</p>
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn btn-primary" [disabled]="!canManage" (click)="openCreate()"
+              [attr.title]="canManage ? null : 'Only staff with full Staff & roles access can create staff'">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        Create staff
+      </button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <!-- ============ STAFF ============ -->
+    <div class="column">
+      <h2 class="section-title">Staff</h2>
+
+      <div class="toolbar">
+        <label class="search">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+          <input type="search" placeholder="Search name or email" maxlength="100" aria-label="Search staff"
+                 [value]="search()" (input)="onSearch($any($event.target).value)" />
+        </label>
+        <select class="select select-sm" aria-label="Filter by role" [value]="roleFilter()"
+                (change)="setRoleFilter($any($event.target).value)">
+          <option value="">All roles</option>
+          @for (role of roleOptions; track role) {
+            <option [value]="role">{{ roleLabels[role] }}</option>
+          }
+        </select>
+        <select class="select select-sm" aria-label="Filter by status" [value]="statusFilter()"
+                (change)="setStatusFilter($any($event.target).value)">
+          <option value="">All statuses</option>
+          @for (status of statusOptions; track status) {
+            <option [value]="status">{{ statusLabels[status] }}</option>
+          }
+        </select>
+      </div>
+
+      <article class="card table-card">
+        <div class="table-wrap" [class.is-loading]="loading() && staff().length">
+          <table class="table">
+            <thead>
+              <tr><th>Name</th><th>Role</th><th>Status</th><th>Last active</th></tr>
+            </thead>
+            <tbody>
+              @if (loadError()) {
+                <tr><td colspan="4">
+                  <div class="empty error">
+                    {{ loadError() }}
+                    <button type="button" class="btn btn-xs" (click)="load()">Try again</button>
+                  </div>
+                </td></tr>
+              } @else if (loading() && !staff().length) {
+                <tr><td colspan="4"><div class="empty">Loading staff…</div></td></tr>
+              } @else {
+                @for (member of staff(); track member.id) {
+                  <tr class="clickable" [class.inactive]="member.status !== 'ACTIVE'"
+                      [class.selected]="selected()?.id === member.id" (click)="open(member)">
+                    <td>
+                      <strong class="cell-title">
+                        {{ member.name }}
+                        @if (isSelf(member)) { <span class="muted">(you)</span> }
+                      </strong>
+                      <span class="cell-sub">{{ member.email }}</span>
+                    </td>
+                    <td>{{ roleLabel(member.platformRole) }}</td>
+                    <td>
+                      @if (member.status === 'ACTIVE' && member.mustChangePassword) {
+                        <span class="pill pending" title="Hasn't signed in and set a password yet">Password not set</span>
+                      } @else {
+                        <span class="pill" [class.full]="member.status === 'ACTIVE'" [class.none]="member.status !== 'ACTIVE'">
+                          {{ statusLabels[member.status] }}
+                        </span>
+                      }
+                    </td>
+                    <td class="muted">{{ timeAgo(member.lastActiveAt) }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="4">
+                    <div class="empty">
+                      @if (hasFilters()) {
+                        No staff match these filters.
+                        <button type="button" class="btn btn-xs" (click)="clearFilters()">Clear filters</button>
+                      } @else {
+                        No staff yet.
+                      }
+                    </div>
+                  </td></tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (meta(); as m) {
+          @if (m.totalPages > 1) {
+            <footer class="table-foot">
+              <span>{{ m.totalRecords }} staff</span>
+              <div class="pager">
+                <button type="button" class="btn btn-xs" [disabled]="!m.hasPreviousPage || loading()"
+                        (click)="goToPage(m.page - 1)">Previous</button>
+                <span>Page {{ m.page }} of {{ m.totalPages }}</span>
+                <button type="button" class="btn btn-xs" [disabled]="!m.hasNextPage || loading()"
+                        (click)="goToPage(m.page + 1)">Next</button>
+              </div>
+            </footer>
+          }
+        }
+      </article>
+    </div>
+
+    <!-- ============ PERMISSIONS ============ -->
+    <div class="column">
+      <h2 class="section-title">Permissions by role</h2>
+      <article class="card table-card">
+        <div class="table-wrap">
+          @if (rolePermissions(); as matrix) {
+            <table class="table matrix">
+              <thead>
+                <tr>
+                  <th>Area</th>
+                  @for (role of matrix.roles; track role.value) {
+                    <th class="center">{{ role.label }}</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (area of matrix.areas; track area.value) {
+                  <tr>
+                    <td><strong>{{ area.label }}</strong></td>
+                    @for (role of matrix.roles; track role.value) {
+                      @let level = area.permissions[role.value];
+                      <td class="center">
+                        <span [class]="'pill ' + levelClass(level)"
+                              [attr.aria-label]="role.label + ' access to ' + area.label + ': ' + levelLabel(level)">
+                          {{ levelLabel(level) }}
+                        </span>
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else if (rolesError()) {
+            <div class="empty error">
+              {{ rolesError() }}
+              <button type="button" class="btn btn-xs" (click)="loadRoles()">Try again</button>
+            </div>
+          } @else {
+            <div class="empty">Loading permissions…</div>
+          }
+        </div>
+      </article>
+      <p class="note">Each role's access is fixed by the platform. To change what someone can do, change their role.</p>
+    </div>
+  </div>
+
+</section>
+
+<!-- ============ STAFF DETAIL ============ -->
+@if (selected(); as member) {
+  <div class="drawer-backdrop" (click)="closePanels()"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" [attr.aria-label]="member.name">
+    <header class="drawer-head">
+      <div class="drawer-title">
+        <span class="avatar">{{ initials(member.name) }}</span>
+        <div>
+          <strong>{{ member.name }}</strong>
+          <small>{{ member.email }}</small>
+        </div>
+      </div>
+      <button type="button" class="icon-close" aria-label="Close" (click)="closePanels()">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </header>
+
+    <div class="drawer-body detail">
+      <label class="field">
+        <span>Role</span>
+        <select class="select" [disabled]="!canManage || isSelf(member) || member.status !== 'ACTIVE' || busy()"
+                (change)="changeRole(member, $any($event.target).value); $any($event.target).value = member.platformRole">
+          @for (role of roleOptions; track role) {
+            <option [value]="role" [selected]="role === member.platformRole">{{ roleLabel(role) }}</option>
+          }
+        </select>
+        @if (isSelf(member)) {
+          <small class="muted">You can't change your own role.</small>
+        }
+      </label>
+
+      <form class="detail" [formGroup]="editForm" (ngSubmit)="saveDetails(member)" novalidate>
+        <label class="field">
+          <span>Name</span>
+          <input class="input" formControlName="name" autocomplete="off" />
+          @if (editInvalid('name')) { <small class="error">Enter a name of 2 to 100 characters.</small> }
+        </label>
+        <label class="field">
+          <span>Phone</span>
+          <input class="input" formControlName="phone" inputmode="tel" placeholder="Optional" autocomplete="off" />
+          @if (editInvalid('phone')) { <small class="error">Enter 10 to 15 digits.</small> }
+        </label>
+        @if (canManage && editForm.dirty) {
+          <button type="submit" class="btn btn-sm btn-primary" [disabled]="busy()">Save details</button>
+        }
+      </form>
+
+      <dl class="facts">
+        <div><dt>Status</dt><dd [class.negative]="member.status !== 'ACTIVE'">{{ statusLabels[member.status] }}</dd></div>
+        @if (member.statusReason) {
+          <div><dt>Reason</dt><dd>{{ member.statusReason }}</dd></div>
+        }
+        <div><dt>Password</dt><dd>{{ member.mustChangePassword ? 'Temporary, not changed yet' : 'Set' }}</dd></div>
+        <div><dt>Last sign-in</dt><dd>{{ formatDateTime(member.lastLoginAt, 'Never') }}</dd></div>
+        <div><dt>Last active</dt><dd>{{ timeAgo(member.lastActiveAt) }}</dd></div>
+        <div><dt>Added</dt><dd>{{ formatDate(member.createdAt) }}{{ member.createdBy ? ' by ' + member.createdBy.name : '' }}</dd></div>
+      </dl>
+
+      @if (statusAction(); as action) {
+        <form class="detail" [formGroup]="reasonForm" (ngSubmit)="confirmStatusChange(member)" novalidate>
+          <label class="field">
+            <span>{{ action === 'suspend' ? 'Why are you suspending them?' : 'Why are you reactivating them?' }}</span>
+            <textarea class="input" rows="3" formControlName="reason" maxlength="500"></textarea>
+            @if (reasonInvalid()) { <small class="error">Give a reason of at least 3 characters.</small> }
+            @if (action === 'suspend') {
+              <small class="muted">They'll be signed out of every device straight away.</small>
+            }
+          </label>
+        </form>
+      }
+    </div>
+
+    <footer class="drawer-foot">
+      @if (canManage && !isSelf(member)) {
+        @if (statusAction(); as action) {
+          <button type="button" class="btn btn-sm" (click)="statusAction.set(null)">Cancel</button>
+          <button type="button" class="btn btn-sm" [class.danger]="action === 'suspend'" [disabled]="busy()"
+                  (click)="confirmStatusChange(member)">
+            {{ action === 'suspend' ? 'Suspend' : 'Reactivate' }}
+          </button>
+        } @else if (member.status === 'ACTIVE') {
+          <button type="button" class="btn btn-sm danger" (click)="askStatusChange('suspend')">Suspend</button>
+        } @else {
+          <button type="button" class="btn btn-sm" (click)="askStatusChange('activate')">Reactivate</button>
+        }
+      }
+      @if (!statusAction()) {
+        <button type="button" class="btn btn-sm" (click)="closePanels()">Done</button>
+      }
+    </footer>
+  </aside>
+}
+
+<!-- ============ CREATE STAFF ============ -->
+@if (createOpen()) {
+  <div class="drawer-backdrop" (click)="closePanels()"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-label="Create staff">
+    <header class="drawer-head">
+      <div class="drawer-title">
+        <div>
+          <strong>{{ created() ? 'Staff member created' : 'Create staff' }}</strong>
+          <small>They sign in with a temporary password and must change it</small>
+        </div>
+      </div>
+      <button type="button" class="icon-close" aria-label="Close" (click)="closePanels()">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </header>
+
+    @if (created(); as result) {
+      <div class="drawer-body detail">
+        <p>
+          <strong>{{ result.member.name }}</strong> was created as {{ roleLabel(result.member.platformRole) }}.
+          Share this temporary password with them securely. It won't be shown again.
+        </p>
+        <dl class="facts">
+          <div><dt>Email</dt><dd>{{ result.member.email }}</dd></div>
+          <div><dt>Temporary password</dt><dd class="mono">{{ result.password }}</dd></div>
+        </dl>
+        <button type="button" class="btn btn-sm" (click)="copyPassword(result.password)">Copy password</button>
+      </div>
+      <footer class="drawer-foot">
+        <button type="button" class="btn btn-sm btn-primary" (click)="closePanels()">Done</button>
+      </footer>
+    } @else {
+      <form class="drawer-body detail" [formGroup]="createForm" (ngSubmit)="create()" novalidate>
+        <label class="field">
+          <span>Full name</span>
+          <input class="input" formControlName="name" autocomplete="off" />
+          @if (createInvalid('name')) { <small class="error">Enter a name of 2 to 100 characters.</small> }
+          @else if (createErrors()['name']) { <small class="error">{{ createErrors()['name'] }}</small> }
+        </label>
+        <label class="field">
+          <span>Work email</span>
+          <input class="input" type="email" formControlName="email" placeholder="name@koowner.com" autocomplete="off" />
+          @if (createInvalid('email')) { <small class="error">Enter a valid email address.</small> }
+          @else if (createErrors()['email']) { <small class="error">{{ createErrors()['email'] }}</small> }
+        </label>
+        <label class="field">
+          <span>Phone</span>
+          <input class="input" formControlName="phone" inputmode="tel" placeholder="Optional" autocomplete="off" />
+          @if (createInvalid('phone')) { <small class="error">Enter 10 to 15 digits.</small> }
+          @else if (createErrors()['phone']) { <small class="error">{{ createErrors()['phone'] }}</small> }
+        </label>
+
+        <fieldset class="roles">
+          <legend class="section-label">Role</legend>
+          @for (role of roleOptions; track role) {
+            <label class="role-option" [class.selected]="createForm.controls.platformRole.value === role">
+              <input type="radio" formControlName="platformRole" [value]="role" />
+              <span><strong>{{ roleLabel(role) }}</strong></span>
+            </label>
+          }
+        </fieldset>
+
+        <label class="field">
+          <span>Temporary password</span>
+          <input class="input mono" formControlName="initialPassword" autocomplete="new-password" />
+          @if (createInvalid('initialPassword')) {
+            <small class="error">Use 8+ characters with upper and lower case, a number and a symbol.</small>
+          } @else if (createErrors()['initialPassword']) {
+            <small class="error">{{ createErrors()['initialPassword'] }}</small>
+          }
+          <button type="button" class="link-btn" (click)="regeneratePassword()">Generate another</button>
+        </label>
+        <button type="submit" hidden></button>
+      </form>
+
+      <footer class="drawer-foot">
+        <button type="button" class="btn btn-sm" (click)="closePanels()">Cancel</button>
+        <button type="button" class="btn btn-sm btn-primary" [disabled]="busy()" (click)="create()">
+          {{ busy() ? 'Creating…' : 'Create staff' }}
+        </button>
+      </footer>
+    }
+  </aside>
+}
+
+@if (toast()) {
+  <div class="toast" [class.error]="toastError()" role="status">
+    @if (toastError()) {
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5M12 16.5v.5" /><circle cx="12" cy="12" r="9" /></svg>
+    } @else {
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+    }
+    {{ toast() }}
+  </div>
+}

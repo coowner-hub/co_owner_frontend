@@ -1,0 +1,286 @@
+<section class="page">
+
+  <div class="page-header">
+    <div>
+      <h1>Messaging &amp; health</h1>
+      <p>WhatsApp delivery, templates and platform status</p>
+    </div>
+    @if (canView && tab() === 'overview') {
+      <div class="page-actions">
+        <select class="select select-sm" aria-label="Period" [value]="rangeDays()" (change)="setRange(+$any($event.target).value)">
+          @for (r of ranges; track r.days) {
+            <option [value]="r.days" [selected]="r.days === rangeDays()">{{ r.label }}</option>
+          }
+        </select>
+        <button type="button" class="btn btn-sm" (click)="loadStatus(); loadDelivery()">Refresh</button>
+      </div>
+    }
+  </div>
+
+  @if (!canView) {
+    <p class="notice">You don’t have access to messaging and system health.</p>
+  } @else {
+
+  <nav class="seg page-tabs" role="tablist" aria-label="Messaging sections">
+    @for (t of tabs; track t.key) {
+      <button type="button" role="tab" [class.on]="tab() === t.key" [attr.aria-selected]="tab() === t.key" (click)="setTab(t.key)">{{ t.label }}</button>
+    }
+  </nav>
+
+  @switch (tab()) {
+
+    @case ('overview') {
+      <!-- Overall status -->
+      @if (statusError()) {
+        <div class="hero warn" role="status">
+          <span class="hero-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg></span>
+          <div class="hero-text">
+            <strong>{{ statusError() }}</strong>
+            <button type="button" class="link-btn" (click)="loadStatus()">Try again</button>
+          </div>
+        </div>
+      } @else if (status(); as s) {
+        <div class="hero" [class.ok]="s.status === 'OK'" [class.warn]="s.status === 'DEGRADED' || s.status === 'UNKNOWN'" [class.down]="s.status === 'DOWN'" role="status">
+          <span class="hero-icon">
+            <span class="pulse"></span>
+            @if (s.status === 'OK') {
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg>
+            } @else {
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
+            }
+          </span>
+          <div class="hero-text">
+            <strong>
+              @switch (s.status) {
+                @case ('OK') { All systems operational }
+                @case ('DOWN') { Platform is down }
+                @default { Some systems need attention }
+              }
+            </strong>
+            @for (issue of s.issues; track $index) {
+              <small>{{ issue }}</small>
+            }
+            @if (!s.issues.length) {
+              <small>WhatsApp, payments and background jobs are being watched for you.</small>
+            }
+          </div>
+          <div class="hero-stats">
+            @if (health(); as h) {
+              <div><span>API response</span><strong>{{ h.ok ? h.latencyMs + ' ms' : 'Failed' }}</strong></div>
+            }
+            <div><span>Checks normal</span><strong>{{ checksOk() }} / {{ s.checks.length }}</strong></div>
+            @if (s.checkedAt) {
+              <div><span>Last checked</span><strong>{{ timeAgo(s.checkedAt) }}</strong></div>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- Delivery KPIs -->
+      @if (summaryError()) {
+        <p class="notice danger">
+          {{ summaryError() }}
+          <button type="button" class="btn btn-xs" (click)="loadDelivery()">Try again</button>
+        </p>
+      }
+      @let sum = summary();
+      <div class="kpi-grid">
+        <article class="card kpi kpi-featured">
+          <div class="kpi-top">
+            <span class="kpi-label">Messages sent</span>
+            <span class="kpi-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z" /></svg></span>
+          </div>
+          <span class="kpi-value">{{ sum ? (sum.total | number) : '…' }}</span>
+          <small class="kpi-note">{{ rangeLabel() }}{{ sum && sum.read ? ' · ' + (sum.read | number) + ' read' : '' }}</small>
+        </article>
+        <article class="card kpi">
+          <div class="kpi-top">
+            <span class="kpi-label">Delivered</span>
+            <span class="kpi-icon ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12l5 5 10-10M10 16l1 1 10-10" /></svg></span>
+          </div>
+          <span class="kpi-value" [class.positive]="(sum?.deliveryRate ?? 0) >= 97">{{ sum?.deliveryRate != null ? sum!.deliveryRate + '%' : '—' }}</span>
+          <div class="target" [attr.title]="'Target 97%'">
+            <span class="target-fill" [class.met]="(sum?.deliveryRate ?? 0) >= 97" [style.width.%]="sum?.deliveryRate ?? 0"></span>
+            <span class="target-mark"></span>
+          </div>
+          <small class="kpi-note">{{ sum ? (sum.delivered | number) + ' messages · target 97%' : '' }}</small>
+        </article>
+        <article class="card kpi">
+          <div class="kpi-top">
+            <span class="kpi-label">Failed</span>
+            <span class="kpi-icon bad"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M15 9l-6 6M9 9l6 6" /></svg></span>
+          </div>
+          <span class="kpi-value" [class.negative]="(sum?.failed ?? 0) > 0">{{ sum?.failureRate != null ? sum!.failureRate + '%' : '—' }}</span>
+          <small class="kpi-note">{{ sum ? (sum.failed | number) + ' messages' : '' }}</small>
+        </article>
+        <article class="card kpi">
+          <div class="kpi-top">
+            <span class="kpi-label">Message cost</span>
+            <span class="kpi-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12M6 9h12M9 4c4 0 6 2 6 5s-2 5-6 5H6l8 7" /></svg></span>
+          </div>
+          <span class="kpi-value">{{ sum?.cost != null ? formatMoney(sum!.cost!) : '—' }}</span>
+          <small class="kpi-note">{{ costPerMessage() !== null ? formatMoney(costPerMessage()!) + ' per message (estimate)' : 'Estimate from messaging settings' }}</small>
+        </article>
+      </div>
+
+      <div class="grid">
+        <!-- WhatsApp delivery -->
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">WhatsApp delivery</h2>
+              <p class="card-subtitle">{{ rangeLabel() }}, all tenants</p>
+            </div>
+          </div>
+
+          @if (days().length) {
+            <div class="bars" role="img" aria-label="Messages sent per day, with failures">
+              @for (day of days(); track day.date) {
+                <div class="bar-col" [attr.title]="day.label + ': ' + (day.sent | number) + ' sent, ' + (day.delivered | number) + ' delivered, ' + (day.failed | number) + ' failed'">
+                  <small [class.negative]="day.failedRate > 3">{{ day.failedRate }}%</small>
+                  <div class="bar" [class.bad]="day.failedRate > 3" [style.height.%]="day.height"></div>
+                  <span class="bar-label" [class.hidden]="!day.showLabel">{{ day.label }}</span>
+                </div>
+              }
+            </div>
+            <p class="legend"><span class="key sent"></span> Messages sent <span class="key failed"></span> Failure rate above 3% · failure rate shown above each bar</p>
+          } @else if (sum) {
+            <div class="empty-art">
+              <span class="empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-5A8 8 0 1 1 21 12z" /><path d="M8.5 12h.01M12 12h.01M15.5 12h.01" /></svg></span>
+              <strong>No messages in this period</strong>
+              <small>Daily sends and failures show up here once tenants start messaging.</small>
+            </div>
+          } @else {
+            <div class="empty">Loading…</div>
+          }
+
+          @if (sum?.byPurpose?.length) {
+            <ul class="purpose-list">
+              @for (p of sum!.byPurpose; track p.purpose) {
+                <li><span>{{ purposeLabel(p.purpose) }}</span><strong>{{ p.total | number }}</strong>@if (p.failed) { <small class="negative">{{ p.failed | number }} failed</small> }</li>
+              }
+            </ul>
+          }
+        </article>
+
+        <!-- Numbers by tenant -->
+        <article class="card table-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Numbers by tenant</h2>
+              <p class="card-subtitle">Worst delivery first · Green under 5% failed, Low 20%+</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr><th>Tenant</th><th>Quality</th><th class="text-right">Sent</th><th class="text-right">Delivered</th><th class="text-right">Failed</th><th class="text-right">Cost</th></tr>
+              </thead>
+              <tbody>
+                @if (tenantsError()) {
+                  <tr><td colspan="6"><div class="empty error">{{ tenantsError() }} <button type="button" class="btn btn-xs" (click)="loadDelivery()">Try again</button></div></td></tr>
+                } @else if (tenants(); as rows) {
+                  @for (row of rows; track row.tenantId || $index) {
+                    <tr>
+                      <td>
+                        @if (row.tenantId) {
+                          <a class="cell-title" routerLink="/super-admin/tenants" [queryParams]="{ tenant: row.tenantId }">{{ row.name }}</a>
+                        } @else {
+                          <strong class="cell-title">{{ row.name }}</strong>
+                        }
+                      </td>
+                      <td><span [class]="'badge no-dot badge-' + qualityTone(row.quality)">{{ qualityLabel(row.quality) }}</span></td>
+                      <td class="text-right">{{ row.total | number }}</td>
+                      <td class="text-right">{{ row.deliveryRate != null ? row.deliveryRate + '%' : '—' }}</td>
+                      <td class="text-right" [class.negative]="row.failed > 0">{{ row.failed | number }}</td>
+                      <td class="text-right">{{ row.cost != null ? formatMoney(row.cost) : '—' }}</td>
+                    </tr>
+                  } @empty {
+                    <tr class="no-hover"><td colspan="6">
+                      <div class="empty-art small">
+                        <span class="empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6" /></svg></span>
+                        <strong>No tenant has sent messages yet</strong>
+                        <small>Tenants with the worst delivery will be listed first.</small>
+                      </div>
+                    </td></tr>
+                  }
+                } @else {
+                  <tr><td colspan="6" class="muted">Loading…</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+
+      <!-- System status -->
+      <div class="section-head">
+        <h2 class="section-title">System status</h2>
+        @if (status(); as s) {
+          <span class="section-meta">
+            <span class="dot ok"></span>{{ checksOk() }} normal
+            @if (s.checks.length - checksOk(); as other) { <span class="dot warn"></span>{{ other }} to check }
+          </span>
+        }
+      </div>
+      @if (status(); as s) {
+        <div class="checks">
+          @for (c of s.checks; track c.key) {
+            <article [class]="'card check s-' + c.state">
+              <span class="check-icon">
+                @switch (checkIcon(c.key)) {
+                  @case ('db') { <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></svg> }
+                  @case ('chat') { <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-5A8 8 0 1 1 21 12z" /></svg> }
+                  @case ('pay') { <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg> }
+                  @case ('hook') { <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg> }
+                  @case ('speed') { <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" /></svg> }
+                  @case ('clock') { <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg> }
+                  @case ('plug') { <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0V8zM12 18v4" /></svg> }
+                  @default { <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2" /></svg> }
+                }
+              </span>
+              <div class="check-body">
+                <div class="check-head">
+                  <strong>{{ c.label }}</strong>
+                  <span [class]="'badge badge-' + tone(c.state)">{{ stateLabel(c.state) }}</span>
+                </div>
+                <span class="check-value">{{ c.value }}</span>
+                @if (c.detail) { <small class="muted">{{ c.detail }}</small> }
+              </div>
+            </article>
+          } @empty {
+            <p class="muted">No status details reported.</p>
+          }
+        </div>
+      } @else if (!statusError()) {
+        <p class="muted">Loading…</p>
+      }
+    }
+
+    @case ('templates') {
+      <app-messaging-templates (notify)="showToast($event)" />
+    }
+
+    @case ('logs') {
+      <app-message-logs />
+    }
+
+    @case ('webhooks') {
+      <app-webhook-events (notify)="showToast($event)" />
+    }
+
+    @case ('settings') {
+      <app-messaging-settings (notify)="showToast($event)" />
+    }
+  }
+
+  }
+
+</section>
+
+@if (toast()) {
+  <div class="toast" [class.error]="toastError()" role="status">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+    {{ toast() }}
+  </div>
+}

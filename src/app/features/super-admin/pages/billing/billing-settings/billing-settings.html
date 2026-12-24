@@ -1,0 +1,176 @@
+@if (loadError()) {
+  <p class="notice danger">
+    {{ loadError() }}
+    <button type="button" class="btn btn-xs" (click)="load()">Try again</button>
+  </p>
+} @else if (!settings()) {
+  <p class="muted">Loading…</p>
+} @else {
+  @if (!canEdit) {
+    <p class="notice">You can view these settings; changing them needs full billing access.</p>
+  }
+  <form class="stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <div class="settings-grid">
+      <article class="card stack" style="padding: 18px">
+        <h2 class="card-title">Collections</h2>
+        <label class="field">
+          <span>Grace days</span>
+          <input class="input" type="number" min="0" max="30" formControlName="graceDays" />
+          <small class="muted"
+            >Days a branch keeps working after its period ends unpaid. 0 = inactive at once.</small
+          >
+          @if (invalid('graceDays')) {
+            <small class="error">0 to 30 days.</small>
+          }
+          @if (fieldErrors()['graceDays']; as e) {
+            <small class="error">{{ e }}</small>
+          }
+        </label>
+        <label class="switch-row">
+          <input type="checkbox" formControlName="remindersEnabled" />
+          <span>
+            <strong>Send automatic reminders</strong>
+            <small class="muted">E-mails before a paid period or trial ends.</small>
+          </span>
+        </label>
+        <label class="field">
+          <span>Remind this many days before</span>
+          <input class="input" formControlName="reminderDays" placeholder="7, 3, 1" />
+          <small class="muted">Up to 5 values from 1 to 60, separated by commas.</small>
+          @if (form.controls.reminderDays.touched && daysInvalid()) {
+            <small class="error">Use up to 5 whole numbers from 1 to 60.</small>
+          }
+        </label>
+      </article>
+
+      <article class="card stack" style="padding: 18px">
+        <h2 class="card-title">GST</h2>
+        <label class="switch-row">
+          <input type="checkbox" formControlName="taxEnabled" />
+          <span>
+            <strong>Charge GST on top of plan prices</strong>
+            <small class="muted">Same state as the buyer: CGST + SGST; otherwise IGST.</small>
+          </span>
+        </label>
+        <div class="form-row">
+          <label class="field">
+            <span>Rate (%)</span>
+            <input
+              class="input"
+              type="number"
+              min="0"
+              max="28"
+              step="0.01"
+              formControlName="taxRate"
+            />
+            @if (invalid('taxRate')) {
+              <small class="error">0 to 28.</small>
+            }
+          </label>
+          <label class="field">
+            <span>SAC code</span>
+            <input
+              class="input mono"
+              formControlName="sacCode"
+              maxlength="20"
+              placeholder="998314"
+            />
+          </label>
+        </div>
+        @if (taxMissing().length) {
+          <p class="notice danger">GST needs the {{ taxMissing().join(', ') }} below.</p>
+        }
+      </article>
+    </div>
+
+    <article class="card stack" style="padding: 18px">
+      <h2 class="card-title">Invoice details</h2>
+      <div class="settings-grid">
+        <label class="field">
+          <span>Legal name</span>
+          <input class="input" formControlName="legalName" maxlength="200" />
+        </label>
+        <label class="field">
+          <span>GSTIN</span>
+          <input class="input mono" formControlName="gstin" maxlength="15" />
+          @if (invalid('gstin')) {
+            <small class="error">Enter a valid 15-character GSTIN.</small>
+          }
+          @if (fieldErrors()['gstin']; as e) {
+            <small class="error">{{ e }}</small>
+          }
+        </label>
+        <label class="field">
+          <span>PAN</span>
+          <input class="input mono" formControlName="pan" maxlength="10" />
+          @if (invalid('pan')) {
+            <small class="error">Enter a valid PAN.</small>
+          }
+        </label>
+        <label class="field">
+          <span>Address</span>
+          <input class="input" formControlName="addressLine" maxlength="300" />
+        </label>
+        <label class="field">
+          <span>City</span>
+          <input class="input" formControlName="city" maxlength="100" />
+        </label>
+        <label class="field">
+          <span>State</span>
+          <input class="input" formControlName="state" maxlength="100" />
+        </label>
+        <label class="field">
+          <span>PIN code</span>
+          <input class="input" formControlName="pincode" maxlength="6" />
+          @if (invalid('pincode')) {
+            <small class="error">6 digits.</small>
+          }
+        </label>
+        <label class="field">
+          <span>E-mail</span>
+          <input class="input" type="email" formControlName="email" maxlength="200" />
+          @if (invalid('email')) {
+            <small class="error">Enter a valid e-mail.</small>
+          }
+        </label>
+        <label class="field">
+          <span>Phone</span>
+          <input class="input" formControlName="phone" maxlength="20" />
+        </label>
+        <label class="field">
+          <span>Invoice prefix</span>
+          <input class="input mono" formControlName="invoicePrefix" maxlength="20" />
+          @if (settings()!.nextInvoiceSequence) {
+            <small class="muted"
+              >Next invoice: {{ form.controls.invoicePrefix.value
+              }}{{ settings()!.nextInvoiceSequence }}</small
+            >
+          }
+          @if (invalid('invoicePrefix')) {
+            <small class="error">Required.</small>
+          }
+        </label>
+      </div>
+      <label class="field">
+        <span>Invoice footer</span>
+        <textarea class="input" rows="2" formControlName="invoiceFooter" maxlength="500"></textarea>
+      </label>
+    </article>
+
+    @if (canEdit) {
+      <div class="form-actions">
+        @if (settings()!.updatedAt) {
+          <small class="muted" style="margin-right: auto"
+            >Last changed {{ formatDateTime(settings()!.updatedAt) }}</small
+          >
+        }
+        <button type="button" class="btn btn-sm" [disabled]="saving()" (click)="reset()">
+          Discard changes
+        </button>
+        <button type="submit" class="btn btn-sm btn-primary" [disabled]="saving()">
+          {{ saving() ? 'Saving…' : 'Save settings' }}
+        </button>
+      </div>
+    }
+  </form>
+}

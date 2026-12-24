@@ -14,6 +14,20 @@
   --color-accent-soft: #FFF1E8;
   --color-navy-deep: #0B1F3A;
 
+  /* Orange is kept for a few highlights only (main action, active nav/tab, key figures).
+     Selection, focus and links use the neutral navy tokens below. */
+  --color-highlight: #F26A1B;
+  --color-highlight-soft: #FFF4EC;
+  --color-link: #D9580F;
+  --color-focus: #F26A1B;
+  --color-focus-ring: rgba(242, 106, 27, 0.16);
+  --color-selected: #FFF4EC;
+  --color-selected-border: #F26A1B;
+  --color-fill: #F26A1B;
+  --color-fill-soft: #FDE3D2;
+  --gradient-highlight: linear-gradient(135deg, #F7883F 0%, #F26A1B 55%, #E0560B 100%);
+  --shadow-highlight: 0 6px 16px -6px rgba(242, 106, 27, 0.55);
+
   /* Background */
   --color-background: #F4F6F9;
   --color-surface: #FFFFFF;
@@ -32,7 +46,7 @@
   --color-success: #16A34A;
   --color-danger: #DC2626;
   --color-warning: #D97706;
-  --color-info: #2563EB;
+  --color-info: #475569;
 
   /* Shadows */
   --shadow-sm: 0 1px 3px rgba(16, 41, 75, 0.08);
@@ -46,7 +60,17 @@
   --radius-xl: 18px;
 
   /* Typography */
-  --font-family: Arial, Helvetica, sans-serif;
+  /* Type scale: use these instead of ad-hoc sizes. */
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-base: 13px;
+  --fs-md: 14px;
+  --fs-lg: 15px;
+  --fs-xl: 18px;
+  --fs-kpi: 22px;
+  --fs-title: 22px;
+
+  --font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
 
   /* Transitions */
   --transition-default: 0.2s ease;
@@ -66,7 +90,17 @@
   --color-text-muted: #8391A5;
 
   --color-border: #2D3D53;
-  --color-border-focus: #F5B400;
+  --color-border-focus: #9DB4D6;
+
+  --color-highlight-soft: rgba(242, 106, 27, 0.12);
+  --color-link: #FF9A5C;
+  --color-focus: #FF8A45;
+  --color-focus-ring: rgba(255, 138, 69, 0.22);
+  --color-selected: rgba(242, 106, 27, 0.1);
+  --color-selected-border: #FF8A45;
+  --color-fill: #FF8A45;
+  --color-fill-soft: rgba(242, 106, 27, 0.18);
+  --shadow-highlight: 0 6px 16px -6px rgba(242, 106, 27, 0.4);
 
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.2);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.25);

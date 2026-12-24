@@ -1,14 +1,15 @@
-
 export const environment = {
   production: false,
 
   appName: 'KoOwner',
 
-  apiBaseUrl: 'http://localhost:8000',
+  // Development uses the live API (it allows CORS from http://localhost:4200).
+  // Anything changed while testing locally changes real data.
+  apiBaseUrl: 'https://api.koowner.com',
 
   apiVersion: '/api/v1',
 
-  apiUrl: 'http://localhost:8000/api/v1',
+  apiUrl: 'https://api.koowner.com/api/v1',
 
   enableLogging: true
 };

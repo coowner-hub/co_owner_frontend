@@ -1,0 +1,491 @@
+<section class="page">
+
+  <div class="page-header">
+    <div>
+      <h1>Plans &amp; free trial</h1>
+      <p>Subscription plans and the free trial.</p>
+    </div>
+
+    <div class="page-actions">
+      <div class="billing-toggle" role="group" aria-label="Billing period">
+        <button type="button" [class.active]="billing() === 'monthly'" (click)="billing.set('monthly')">Monthly</button>
+        <button type="button" [class.active]="billing() === 'yearly'" (click)="billing.set('yearly')">Yearly</button>
+      </div>
+      <button type="button" class="btn" [class.filter-on]="showArchived()" [attr.aria-pressed]="showArchived()" (click)="toggleArchived()">
+        {{ showArchived() ? 'Hide archived' : 'Show archived' }}
+      </button>
+      @if (canEdit) {
+        <button type="button" class="btn btn-dark" (click)="openNew()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          New plan
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- Plan cards -->
+  @if (loadError()) {
+    <article class="card"><div class="empty error">
+      {{ loadError() }}
+      <button type="button" class="btn btn-xs" (click)="load()">Try again</button>
+    </div></article>
+  } @else if (loading() && !plans().length) {
+    <article class="card"><div class="empty">Loading plans…</div></article>
+  } @else if (!plans().length) {
+    <article class="card"><div class="empty">
+      No plans yet.
+      @if (canEdit) { <button type="button" class="btn btn-xs" (click)="openNew()">Create the first plan</button> }
+    </div></article>
+  } @else {
+    <div class="plan-grid" [class.is-loading]="loading()" [style.--cols]="plans().length > 4 ? 4 : plans().length">
+      @for (plan of plans(); track plan.id; let last = $last) {
+        <article class="card plan" [class.popular]="plan.isPopular && plan.isActive" [class.dark]="last && plan.isActive && plans().length > 1"
+                 [class.archived]="!plan.isActive">
+          @if (!plan.isActive) {
+            <span class="ribbon archived-ribbon">Archived</span>
+          } @else if (plan.isPopular) {
+            <span class="ribbon">Most popular</span>
+          }
+
+          <h2>
+            {{ plan.name }}
+            @if (plan.isTrialPlan) { <span class="trial-badge" title="The free trial runs on this plan">Trial plan</span> }
+          </h2>
+          <p class="tagline">{{ plan.description || plan.code }}</p>
+
+          <div class="price">
+            @if (price(plan); as amount) {
+              <strong>{{ money(amount, plan.currency) }}</strong>
+              <span>/ {{ billing() === 'yearly' ? 'year' : 'month' }}</span>
+            } @else {
+              <strong class="no-yearly">Monthly only</strong>
+            }
+          </div>
+          <p class="limit">
+            @if (billing() === 'yearly' && yearlySaving(plan)) {
+              Save {{ yearlySaving(plan) }}% vs monthly
+            } @else {
+              {{ limitText(plan.maxStaffSeats) }} staff seats
+            }
+          </p>
+
+          <div class="plan-stats">
+            <div>
+              <span>Tenants</span>
+              <strong>{{ plan.usage.tenants }}</strong>
+            </div>
+            <div>
+              <span>Branches</span>
+              <strong>{{ plan.usage.branches }}</strong>
+            </div>
+          </div>
+
+          @if (plan.isActive) {
+            <div class="share">
+              <div class="share-bar"><span [style.width.%]="tenantShare(plan)"></span></div>
+              <small>{{ tenantShare(plan) }}% of tenants</small>
+            </div>
+          }
+
+          <ul class="features">
+            @for (line of cardLines(plan); track $index) {
+              <li>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+                {{ line }}
+              </li>
+            }
+          </ul>
+
+          <div class="plan-actions">
+            @if (plan.isActive) {
+              <button type="button" class="btn plan-btn" (click)="openEditor(plan)">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
+                {{ canEdit ? 'Edit plan' : 'View plan' }}
+              </button>
+              @if (canManage) {
+                <button type="button" class="btn plan-delete" (click)="askArchive(plan)"
+                        [attr.aria-label]="'Archive ' + plan.name + ' plan'" [attr.title]="'Archive ' + plan.name">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v3H4zM6 10v10h12V10M10 14h4" /></svg>
+                </button>
+              }
+            } @else if (canManage) {
+              <button type="button" class="btn plan-btn" [disabled]="working()" (click)="restore(plan)">Restore</button>
+              @if (canDelete(plan)) {
+                <button type="button" class="btn plan-delete" (click)="askDelete(plan)"
+                        [attr.aria-label]="'Delete ' + plan.name + ' plan'" [attr.title]="'Delete ' + plan.name">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+                </button>
+              }
+            }
+          </div>
+        </article>
+      }
+    </div>
+  }
+
+  <div class="grid">
+    <!-- Feature and limit matrix -->
+    <article class="card table-card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">What each plan includes</h2>
+          <p class="card-subtitle">Features and limits by plan</p>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        @if (activePlans().length) {
+          <table class="table matrix">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                @for (plan of activePlans(); track plan.id) {
+                  <th class="center">{{ plan.name }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (key of featureKeys(); track key) {
+                <tr>
+                  <td><strong>{{ featureLabel(key) }}</strong></td>
+                  @for (plan of activePlans(); track plan.id) {
+                    <td class="center">
+                      @if (hasFeature(plan, key)) {
+                        <span class="tick" aria-label="Included">
+                          <svg class="icon" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" /></svg>
+                        </span>
+                      } @else {
+                        <span class="dash" aria-label="Not included">—</span>
+                      }
+                    </td>
+                  }
+                </tr>
+              }
+              @for (limit of limitFields; track limit.key) {
+                <tr>
+                  <td>{{ limit.label }}</td>
+                  @for (plan of activePlans(); track plan.id) {
+                    <td class="center muted">{{ limitText(plan[limit.key], limit.unit) }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <div class="empty">No active plans.</div>
+        }
+      </div>
+    </article>
+
+    <div class="side-stack">
+      <!-- Free trial -->
+      <article class="card trial-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Free trial</h2>
+            <p class="card-subtitle">For new branches. Changes apply to trials started from now on.</p>
+          </div>
+        </div>
+
+        @if (trial(); as current) {
+          <form class="trial-form" [formGroup]="trialForm" (ngSubmit)="saveTrial()" novalidate>
+            <label class="popular-toggle">
+              <input type="checkbox" formControlName="isEnabled" />
+              <span>
+                <strong>Offer a free trial</strong>
+                <small>{{ trialForm.controls.isEnabled.value ? 'New branches start on a trial' : 'New branches must pay to start' }}</small>
+              </span>
+            </label>
+            <div class="trial-grid">
+              <label class="field">
+                <span>Length</span>
+                <div class="input-suffix">
+                  <input class="input" type="number" min="1" max="90" formControlName="trialDays" />
+                  <span>days</span>
+                </div>
+                @if (showError(trialForm.controls.trialDays)) { <small class="error">1 to 90 days.</small> }
+              </label>
+              <label class="field">
+                <span>Runs on plan</span>
+                <select class="select" formControlName="planId">
+                  <option value="">Choose a plan</option>
+                  @for (plan of activePlans(); track plan.id) {
+                    <option [value]="plan.id">{{ plan.name }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+            <div class="trial-foot">
+              <small class="muted">Last changed {{ timeAgo(current.updatedAt) }}</small>
+              @if (canManage) {
+                <button type="submit" class="btn btn-sm btn-primary" [disabled]="trialForm.pristine || savingTrial()">
+                  {{ savingTrial() ? 'Saving…' : 'Save' }}
+                </button>
+              }
+            </div>
+          </form>
+        } @else if (trialError()) {
+          <div class="empty error">
+            {{ trialError() }}
+            <button type="button" class="btn btn-xs" (click)="loadTrial()">Try again</button>
+          </div>
+        } @else {
+          <div class="empty">Loading…</div>
+        }
+      </article>
+
+      <!-- Change history -->
+      <article class="card history-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Change history</h2>
+            <p class="card-subtitle">Plan and free-trial changes, newest first</p>
+          </div>
+        </div>
+
+        @if (historyError()) {
+          <div class="empty error">
+            {{ historyError() }}
+            <button type="button" class="btn btn-xs" (click)="loadHistory()">Try again</button>
+          </div>
+        } @else {
+          <ul class="history">
+            @for (entry of history(); track entry.id) {
+              <li>
+                <span [class]="'dot tone-' + tone(entry.action)" aria-hidden="true"></span>
+                <div>
+                  <p><strong>{{ entry.actionLabel }}</strong> · {{ historyTarget(entry) }}</p>
+                  @if (historyChange(entry); as detail) { <p class="detail">{{ detail }}</p> }
+                  <small class="muted" [attr.title]="formatDateTime(entry.createdAt)">{{ who(entry) }} · {{ timeAgo(entry.createdAt) }}</small>
+                </div>
+              </li>
+            } @empty {
+              @if (!historyLoading()) { <li class="muted">No changes yet.</li> }
+            }
+          </ul>
+          @if (historyLoading()) {
+            <p class="muted history-more">Loading…</p>
+          } @else if (historyMeta()?.hasNextPage) {
+            <button type="button" class="btn btn-xs history-more" (click)="loadHistory(historyMeta()!.page + 1)">Show more</button>
+          }
+        }
+      </article>
+    </div>
+  </div>
+
+</section>
+
+<!-- Plan editor drawer -->
+@if (editorFor()) {
+  @let plan = editing();
+  <div class="drawer-backdrop" (click)="closeEditor()"></div>
+  <aside class="drawer editor" role="dialog" aria-modal="true" [attr.aria-label]="plan ? 'Edit ' + plan.name + ' plan' : 'New plan'">
+    <header class="drawer-head">
+      <div class="drawer-title">
+        @if (plan) {
+          <span class="plan-pill">{{ plan.code }}</span>
+          <div>
+            <strong>{{ canEdit ? 'Edit plan' : plan.name }}</strong>
+            <small>{{ plan.usage.tenants }} tenants · {{ plan.usage.branches }} branches on this plan</small>
+          </div>
+        } @else {
+          <span class="plan-pill">New</span>
+          <div>
+            <strong>New plan</strong>
+            <small>Available for new subscriptions as soon as it's created</small>
+          </div>
+        }
+      </div>
+      <button type="button" class="icon-close" aria-label="Close" (click)="closeEditor()">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </header>
+
+    <form class="drawer-body editor-body" [formGroup]="form" (ngSubmit)="save()" id="plan-form" novalidate>
+      @if (editWarning()) {
+        <p class="warn">{{ editWarning() }}</p>
+      }
+
+      <p class="section-label">Details</p>
+
+      <div class="limit-grid">
+        <label class="field">
+          <span>Plan name</span>
+          <input class="input" formControlName="name" maxlength="60" placeholder="e.g. Growth" />
+          @if (showError(form.controls.name)) { <small class="error">Enter 2 to 60 characters.</small> }
+          @else if (fieldErrors()['name']) { <small class="error">{{ fieldErrors()['name'] }}</small> }
+        </label>
+        <label class="field">
+          <span>Code</span>
+          <input class="input mono" formControlName="code" maxlength="40" placeholder="GROWTH"
+                 (input)="form.controls.code.setValue($any($event.target).value.toUpperCase(), { emitEvent: false })" />
+          @if (showError(form.controls.code)) { <small class="error">Letters, numbers and _ only, 2 to 40.</small> }
+          @else if (fieldErrors()['code']) { <small class="error">{{ fieldErrors()['code'] }}</small> }
+          @else if (!plan) { <small class="muted">Can't be changed later.</small> }
+        </label>
+      </div>
+
+      <label class="field">
+        <span>Description</span>
+        <textarea class="input" rows="2" formControlName="description" maxlength="500" placeholder="Who it's for, in a line or two"></textarea>
+      </label>
+
+      <div class="limit-grid">
+        <div class="field">
+          <span>Monthly price</span>
+          <div class="input-prefix">
+            <span>₹</span>
+            <input class="input" type="number" min="0" step="100" formControlName="monthlyPrice" placeholder="2000" />
+          </div>
+          @if (showError(form.controls.monthlyPrice)) { <small class="error">Enter a price of ₹0 or more.</small> }
+          @else if (fieldErrors()['monthlyPrice']) { <small class="error">{{ fieldErrors()['monthlyPrice'] }}</small> }
+        </div>
+        <div class="field">
+          <span>Yearly price</span>
+          <div class="input-prefix">
+            <span>₹</span>
+            <input class="input" type="number" min="0" step="100" formControlName="yearlyPrice" placeholder="Not offered" />
+          </div>
+          @if (showError(form.controls.yearlyPrice)) { <small class="error">Enter a price of ₹0 or more.</small> }
+          @else { <small class="muted">Leave blank to offer monthly billing only.</small> }
+        </div>
+      </div>
+
+      <p class="section-label">Limits <small>Leave blank for unlimited</small></p>
+      <div class="limit-grid">
+        @for (limit of limitFields; track limit.key) {
+          <label class="field">
+            <span>{{ limit.label }}{{ limit.unit ? ' (' + limit.unit + ')' : '' }}</span>
+            <input class="input" type="number" min="0" step="1" [formControlName]="limit.key" placeholder="Unlimited" />
+          </label>
+        }
+      </div>
+      @if (showError(form.controls.maxStaffSeats) || showError(form.controls.maxBillsPerMonth) ||
+           showError(form.controls.maxMessagesPerMonth) || showError(form.controls.storageLimitMb)) {
+        <small class="error">Limits must be whole numbers, 0 or more.</small>
+      }
+
+      <p class="section-label">Features</p>
+      <div class="app-toggles">
+        @for (key of draftFeatureKeys(); track key) {
+          @let on = draftFeatures()[key];
+          <button type="button" class="app-toggle" [class.on]="on" [attr.aria-pressed]="on" [disabled]="!canEdit"
+                  [attr.title]="key" (click)="toggleFeature(key)">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              @if (on) { <path d="M5 12l5 5 9-10" /> } @else { <path d="M12 5v14M5 12h14" /> }
+            </svg>
+            {{ featureLabel(key) }}
+          </button>
+        } @empty {
+          <small class="muted">No features yet. Add one below.</small>
+        }
+      </div>
+      @if (canEdit) {
+        <div class="feature-row">
+          <input class="input mono" maxlength="60" placeholder="New feature key, e.g. multi_branch" aria-label="New feature key"
+                 [value]="newFeatureKey()" (input)="newFeatureKey.set($any($event.target).value)"
+                 (keydown.enter)="$event.preventDefault(); addFeatureKey()" />
+          <button type="button" class="btn btn-sm" [disabled]="!newFeatureKey().trim()" (click)="addFeatureKey()">Add</button>
+        </div>
+      }
+
+      <p class="section-label">Highlights on the card <small>Optional, up to {{ maxHighlights }}</small></p>
+      <div class="feature-list" formArrayName="highlights">
+        @for (control of highlights.controls; track control; let i = $index) {
+          <div class="feature-row">
+            <input class="input" [formControlName]="i" maxlength="120" [attr.aria-label]="'Highlight ' + (i + 1)" />
+            @if (canEdit) {
+              <button type="button" class="icon-close" aria-label="Remove highlight" (click)="removeHighlight(i)">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+            }
+          </div>
+        }
+        @if (canEdit && highlights.length < maxHighlights) {
+          <button type="button" class="btn btn-sm add-feature" (click)="addHighlight()">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            Add highlight
+          </button>
+        }
+      </div>
+
+      <div class="limit-grid">
+        <label class="field">
+          <span>Display order</span>
+          <input class="input" type="number" min="0" max="10000" formControlName="sortOrder" />
+          <small class="muted">Lower numbers come first.</small>
+        </label>
+      </div>
+
+      <label class="popular-toggle">
+        <input type="checkbox" formControlName="isPopular" />
+        <span>
+          <strong>Mark as most popular</strong>
+          <small>Shows the ribbon on this card and removes it from the others.</small>
+        </span>
+      </label>
+    </form>
+
+    <footer class="drawer-foot">
+      @if (plan && canManage) {
+        <button type="button" class="btn delete-plan" (click)="askArchive(plan)">Archive plan</button>
+      }
+      @if (submitted() && form.invalid) {
+        <small class="error foot-error">Fix the highlighted fields.</small>
+      }
+      <button type="button" class="btn" (click)="closeEditor()">{{ canEdit ? 'Cancel' : 'Close' }}</button>
+      @if (canEdit) {
+        <button type="button" class="btn btn-primary" [disabled]="saving()" (click)="save()">
+          {{ saving() ? 'Saving…' : plan ? 'Save changes' : 'Create plan' }}
+        </button>
+      }
+    </footer>
+  </aside>
+}
+
+<!-- Archive / delete confirmation -->
+@if (confirm(); as target) {
+  <div class="drawer-backdrop dialog-backdrop" (click)="confirm.set(null)"></div>
+  <div class="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+    <span class="confirm-icon">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        @if (target.action === 'delete') {
+          <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+        } @else {
+          <path d="M4 7h16v3H4zM6 10v10h12V10M10 14h4" />
+        }
+      </svg>
+    </span>
+    @if (target.action === 'archive') {
+      <h2 id="confirm-title">Archive the {{ target.plan.name }} plan?</h2>
+      <p>
+        It can't be chosen for new subscriptions.
+        @if (target.plan.usage.branches) {
+          The {{ target.plan.usage.branches }} branches already on it keep their subscription.
+        }
+        You can restore it later.
+      </p>
+    } @else {
+      <h2 id="confirm-title">Delete the {{ target.plan.name }} plan?</h2>
+      <p>This removes it for good. Only plans that were never used can be deleted.</p>
+    }
+
+    <div class="confirm-actions">
+      <button type="button" class="btn" (click)="confirm.set(null)">Cancel</button>
+      <button type="button" class="btn btn-danger" [disabled]="working()" (click)="confirmAction()">
+        {{ target.action === 'archive' ? 'Archive plan' : 'Delete plan' }}
+      </button>
+    </div>
+  </div>
+}
+
+@if (toast()) {
+  <div class="toast" [class.error]="toastError()" role="status">
+    @if (toastError()) {
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5M12 16.5v.5" /><circle cx="12" cy="12" r="9" /></svg>
+    } @else {
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+    }
+    {{ toast() }}
+  </div>
+}

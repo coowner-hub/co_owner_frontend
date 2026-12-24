@@ -1,0 +1,54 @@
+<section class="page">
+  <div class="page-header">
+    <div>
+      <h1>Billing</h1>
+      <p>Collections, payments, invoices, autopay and reminders</p>
+    </div>
+  </div>
+
+  @if (!canView) {
+    <p class="notice">You don’t have access to billing.</p>
+  } @else {
+    <nav class="seg page-tabs" role="tablist" aria-label="Billing sections">
+      @for (t of tabs; track t.key) {
+        <button
+          type="button"
+          role="tab"
+          [class.on]="tab() === t.key"
+          [attr.aria-selected]="tab() === t.key"
+          (click)="setTab(t.key)"
+        >
+          {{ t.label }}
+        </button>
+      }
+    </nav>
+
+    @switch (tab()) {
+      @case ('collections') {
+        <app-billing-collections (notify)="showToast($event)" (openTab)="setTab($event)" />
+      }
+      @case ('payments') {
+        <app-billing-payments mode="all" (notify)="showToast($event)" />
+      }
+      @case ('verify') {
+        <app-billing-payments mode="pending" (notify)="showToast($event)" />
+      }
+      @case ('invoices') {
+        <app-billing-invoices (notify)="showToast($event)" />
+      }
+      @case ('autopay') {
+        <app-billing-autopay (notify)="showToast($event)" />
+      }
+      @case ('reminders') {
+        <app-billing-reminders />
+      }
+      @case ('settings') {
+        <app-billing-settings (notify)="showToast($event)" />
+      }
+    }
+  }
+
+  @if (toast()) {
+    <div class="toast" [class.error]="toastError()" role="status">{{ toast() }}</div>
+  }
+</section>

@@ -1,0 +1,175 @@
+<article class="card table-card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Autopay</h2>
+      <p class="card-subtitle">
+        Razorpay mandates (UPI autopay, card, e-mandate). Set one up from a branch in the tenant’s
+        Branches tab.
+      </p>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <select
+      class="select"
+      aria-label="Status"
+      [class.filter-on]="status()"
+      (change)="setStatus($any($event.target).value)"
+    >
+      <option value="" [selected]="!status()">All statuses</option>
+      @for (s of statuses; track s) {
+        <option [value]="s" [selected]="status() === s">{{ statusLabels[s] }}</option>
+      }
+    </select>
+  </div>
+
+  @if (cancelling(); as c) {
+    <div class="box danger-box" style="margin: 0 16px 12px">
+      <h3>Cancel autopay for {{ c.branch?.name ?? 'this branch' }}?</h3>
+      <p class="muted">
+        The Razorpay subscription is cancelled at once. The branch keeps its paid period and gets
+        renewal reminders again.
+      </p>
+      <form [formGroup]="cancelForm" (ngSubmit)="confirmCancel()" novalidate>
+        <label class="field">
+          <span>Reason</span>
+          <input class="input" formControlName="reason" maxlength="500" />
+          @if (cancelForm.controls.reason.invalid && cancelForm.controls.reason.touched) {
+            <small class="error">Give a reason of at least 3 characters.</small>
+          }
+        </label>
+      </form>
+      <div class="row-actions">
+        <button type="button" class="btn btn-sm" (click)="cancelling.set(null)">Keep it</button>
+        <button
+          type="button"
+          class="btn btn-sm btn-danger"
+          [disabled]="busy()"
+          (click)="confirmCancel()"
+        >
+          {{ busy() ? 'Cancelling…' : 'Cancel autopay' }}
+        </button>
+      </div>
+    </div>
+  }
+
+  <div class="table-wrap" [class.is-loading]="loading() && rows().length">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Branch</th>
+          <th>Plan</th>
+          <th>Status</th>
+          <th class="text-right">Charge</th>
+          <th>Charges</th>
+          <th>Started</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loadError()) {
+          <tr>
+            <td colspan="7">
+              <div class="empty error">
+                {{ loadError() }}
+                <button type="button" class="btn btn-xs" (click)="load()">Try again</button>
+              </div>
+            </td>
+          </tr>
+        } @else {
+          @for (row of rows(); track row.id) {
+            <tr>
+              <td>
+                <span class="cell-title">{{ row.branch?.name ?? row.branchId }}</span>
+                @if (row.tenant?.id) {
+                  <a
+                    class="cell-sub"
+                    routerLink="/super-admin/tenants"
+                    [queryParams]="{ tenant: row.tenant!.id }"
+                    >{{ row.tenant!.name }}</a
+                  >
+                }
+              </td>
+              <td>
+                {{ row.plan?.name ?? '—' }}
+                <span class="cell-sub muted">{{ row.billingCycle?.toLowerCase() }}</span>
+              </td>
+              <td>
+                <span [class]="'badge no-dot badge-' + tone(row.status)">{{
+                  statusLabels[row.status] ?? row.status
+                }}</span>
+                @if (row.failureReason) {
+                  <span class="cell-sub negative" [attr.title]="row.failureReason">{{
+                    row.failureReason
+                  }}</span>
+                }
+                @if (row.cancelReason) {
+                  <span class="cell-sub muted" [attr.title]="row.cancelReason">{{
+                    row.cancelReason
+                  }}</span>
+                }
+              </td>
+              <td class="text-right nowrap">{{ formatMoney(row.amount) }}</td>
+              <td class="nowrap">
+                {{ row.chargedCount }}
+                <span class="cell-sub muted">
+                  {{
+                    row.lastChargedAt
+                      ? 'Last ' + formatDate(row.lastChargedAt)
+                      : 'First ' + formatDate(row.firstChargeAt)
+                  }}
+                </span>
+              </td>
+              <td class="muted nowrap">{{ formatDate(row.createdAt) }}</td>
+              <td class="nowrap text-right">
+                @if (row.status === 'CREATED' && row.authorizationUrl) {
+                  <button type="button" class="btn btn-xs" (click)="copy(row.authorizationUrl!)">
+                    Copy link
+                  </button>
+                }
+                @if (canCancel && live(row.status)) {
+                  <button type="button" class="btn btn-xs danger" (click)="askCancel(row)">
+                    Cancel
+                  </button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7">
+                <div class="empty">{{ loading() ? 'Loading…' : 'No autopay mandates.' }}</div>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (meta(); as m) {
+    @if (m.totalPages > 1) {
+      <footer class="table-foot">
+        <span class="muted">{{ m.totalRecords }} mandates</span>
+        <div class="pager">
+          <button
+            type="button"
+            class="btn btn-xs"
+            [disabled]="!m.hasPreviousPage || loading()"
+            (click)="goToPage(m.page - 1)"
+          >
+            Previous
+          </button>
+          <span>Page {{ m.page }} of {{ m.totalPages }}</span>
+          <button
+            type="button"
+            class="btn btn-xs"
+            [disabled]="!m.hasNextPage || loading()"
+            (click)="goToPage(m.page + 1)"
+          >
+            Next
+          </button>
+        </div>
+      </footer>
+    }
+  }
+</article>

@@ -5,11 +5,20 @@ import { HttpClient } from '@angular/common/http';
 import {
   BehaviorSubject,
   Observable,
+  catchError,
   finalize,
   map,
+  of,
   shareReplay,
+  switchMap,
   tap
 } from 'rxjs';
+
+import {
+  PERMISSION_LEVELS,
+  PermissionArea,
+  PermissionLevel
+} from '../models/api.model';
 
 import { environment } from '../../../environments/environment';
 
@@ -22,6 +31,7 @@ import {
   ApiResponse,
   ForgotPasswordRequest,
   ResetPasswordRequest,
+  AuthSession,
 } from "../models/auth.model";
 
 @Injectable({
@@ -79,7 +89,8 @@ export class AuthService {
             response.data.user
           );
         }
-      })
+      }),
+      switchMap(response => this.ensurePermissions(response))
     );
   }
 
@@ -157,6 +168,91 @@ export class AuthService {
     }
   }
 
+  /** True if the signed-in staff member has at least `level` on `area`. */
+  can(area: PermissionArea, level: PermissionLevel = 'VIEW'): boolean {
+    const user = this.currentUser;
+    if (!user) return false;
+
+    const permissions = user.permissions;
+    if (!permissions || !Object.keys(permissions).length) {
+      // No permission map in the response: the platform super admin has full access to
+      // everything; anyone else gets none. The backend still enforces the real rules.
+      const platformRole = user.platformRole ?? (user.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : null);
+      return platformRole === 'SUPER_ADMIN';
+    }
+
+    const granted = permissions[area] ?? 'NONE';
+    return PERMISSION_LEVELS.indexOf(granted) >= PERMISSION_LEVELS.indexOf(level);
+  }
+
+  // LOG OUT THIS DEVICE: revokes the refresh cookie on the server, then clears local state.
+  // Local state is cleared even if the call fails, so the user is never stuck signed in.
+  logout(): Observable<void> {
+    return this.http
+      .post<ApiResponse>(`${this.apiUrl}/auth/logout`, {}, { withCredentials: true })
+      .pipe(
+        map(() => undefined),
+        catchError(() => of(undefined)),
+        finalize(() => this.clearSession())
+      );
+  }
+
+  // LOG OUT EVERY DEVICE
+  logoutAll(): Observable<void> {
+    return this.http
+      .post<ApiResponse>(`${this.apiUrl}/auth/logout-all`, {}, { withCredentials: true })
+      .pipe(
+        map(() => undefined),
+        finalize(() => this.clearSession())
+      );
+  }
+
+  // ACTIVE SESSIONS (DEVICES)
+  sessions(): Observable<AuthSession[]> {
+    return this.http
+      .get<ApiResponse<AuthSession[]>>(`${this.apiUrl}/auth/sessions`, { withCredentials: true })
+      .pipe(map(res => res.data ?? []));
+  }
+
+  revokeSession(sessionId: string): Observable<void> {
+    return this.http
+      .delete<ApiResponse>(
+        `${this.apiUrl}/auth/sessions/${encodeURIComponent(sessionId)}`,
+        { withCredentials: true }
+      )
+      .pipe(map(() => undefined));
+  }
+
+  // RELOAD THE CURRENT USER (role, permissions) FROM THE SERVER
+  loadMe(): Observable<AuthUser | null> {
+    return this.http
+      .get<ApiResponse<{ user: Partial<AuthUser> }>>(`${this.apiUrl}/auth/me`, { withCredentials: true })
+      .pipe(
+        map(res => {
+          const current = this.currentUser;
+          if (!current || !res.data?.user) return current;
+          const user = { ...current, ...res.data.user } as AuthUser;
+          this.currentUserSubject.next(user);
+          return user;
+        })
+      );
+  }
+
+  /**
+   * If the sign-in response carried no permission map, load it from /auth/me so the
+   * UI shows the right actions. A failed lookup is ignored: can() then falls back on the role.
+   */
+  private ensurePermissions<T>(value: T): Observable<T> {
+    const user = this.currentUser;
+    if (!user || (user.permissions && Object.keys(user.permissions).length)) {
+      return of(value);
+    }
+    return this.loadMe().pipe(
+      map(() => value),
+      catchError(() => of(value))
+    );
+  }
+
   // LOGOUT LOCAL SESSION
   clearSession(): void {
 
@@ -169,6 +265,7 @@ export class AuthService {
   restoreSession(): Observable<boolean> {
 
     return this.refreshAccessToken().pipe(
+      switchMap(response => this.ensurePermissions(response)),
       map(response => !!response.data.accessToken),
       // A failed refresh means there is no valid session.
       // The caller can continue to the login page.

@@ -1,0 +1,73 @@
+<article class="card table-card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Webhook events</h2>
+      <p class="card-subtitle">Payment and WhatsApp callbacks the platform received</p>
+    </div>
+    <button type="button" class="btn btn-sm" [disabled]="loading()" (click)="load()">Refresh</button>
+  </div>
+
+  <div class="toolbar">
+    <select class="select" aria-label="Source" [class.filter-on]="source()" (change)="set('source', $any($event.target).value)">
+      <option value="" [selected]="!source()">All sources</option>
+      @for (s of sources; track s) {
+        <option [value]="s" [selected]="source() === s">{{ s === 'RAZORPAY' ? 'Razorpay' : 'WhatsApp' }}</option>
+      }
+    </select>
+    <select class="select" aria-label="Status" [class.filter-on]="status()" (change)="set('status', $any($event.target).value)">
+      <option value="" [selected]="!status()">All statuses</option>
+      @for (s of statuses; track s) {
+        <option [value]="s" [selected]="status() === s">{{ statusLabels[s] }}</option>
+      }
+    </select>
+  </div>
+
+  <div class="table-wrap" [class.is-loading]="loading() && rows().length">
+    <table class="table">
+      <thead>
+        <tr><th>Received</th><th>Source</th><th>Event</th><th>Status</th><th class="text-right">Attempts</th><th class="text-right"></th></tr>
+      </thead>
+      <tbody>
+        @if (loadError()) {
+          <tr><td colspan="6"><div class="empty error">{{ loadError() }} <button type="button" class="btn btn-xs" (click)="load()">Try again</button></div></td></tr>
+        } @else {
+          @for (row of rows(); track row.id) {
+            <tr>
+              <td class="muted nowrap">{{ formatDateTime(row.createdAt) }}</td>
+              <td>{{ row.source === 'RAZORPAY' ? 'Razorpay' : row.source === 'WHATSAPP' ? 'WhatsApp' : '—' }}</td>
+              <td>
+                <span class="mono cell-title">{{ row.eventType ?? '—' }}</span>
+                @if (row.error) { <span class="cell-sub negative" [attr.title]="row.error">{{ row.error }}</span> }
+                @else if (row.eventId) { <span class="cell-sub mono">{{ row.eventId }}</span> }
+              </td>
+              <td><span [class]="'badge no-dot badge-' + tone(row.status)">{{ row.status ? statusLabels[row.status] : '—' }}</span></td>
+              <td class="text-right">{{ row.attempts ?? '—' }}</td>
+              <td class="text-right">
+                @if (canRetry && row.status === 'FAILED') {
+                  <button type="button" class="btn btn-xs" [disabled]="retrying() === row.id" (click)="retry(row)">
+                    {{ retrying() === row.id ? 'Retrying…' : 'Retry' }}
+                  </button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6" class="muted">{{ loading() ? 'Loading…' : 'No webhook events match.' }}</td></tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (meta(); as m) {
+    @if (m.totalPages > 1) {
+      <footer class="table-foot">
+        <span class="muted">{{ m.totalRecords }} events</span>
+        <div class="pager">
+          <button type="button" class="btn btn-xs" [disabled]="!m.hasPreviousPage || loading()" (click)="goToPage(m.page - 1)">Previous</button>
+          <span>Page {{ m.page }} of {{ m.totalPages }}</span>
+          <button type="button" class="btn btn-xs" [disabled]="!m.hasNextPage || loading()" (click)="goToPage(m.page + 1)">Next</button>
+        </div>
+      </footer>
+    }
+  }
+</article>

@@ -1,0 +1,353 @@
+<section class="page">
+
+  <div class="page-header">
+    <div>
+      <h1>Tickets</h1>
+      <p>Support requests, response time and ownership</p>
+    </div>
+
+    @if (canView) {
+      <div class="page-actions">
+        <select class="select select-sm" [value]="priority()" (change)="setFilter('priority', $any($event.target).value)" aria-label="Priority">
+          <option value="">All priorities</option>
+          @for (option of priorities; track option) {
+            <option [value]="option">{{ priorityLabels[option] }}</option>
+          }
+        </select>
+        <select class="select select-sm" [value]="category()" (change)="setFilter('category', $any($event.target).value)" aria-label="Category">
+          <option value="">All categories</option>
+          @for (option of categories; track option) {
+            <option [value]="option">{{ categoryLabels[option] }}</option>
+          }
+        </select>
+        @if (canEdit) {
+          <button type="button" class="btn btn-dark btn-sm" (click)="openCreate()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            New ticket
+          </button>
+        }
+      </div>
+    }
+  </div>
+
+  @if (!canView) {
+    <p class="notice">You don’t have access to tickets.</p>
+  } @else {
+
+  <!-- Stats -->
+  <div class="stat-grid">
+    @for (stat of stats(); track stat.label; let first = $first) {
+      <article class="card stat" [class.stat-featured]="first">
+        <span class="stat-label">{{ stat.label }}</span>
+        <strong class="stat-value">{{ stat.value }}</strong>
+        <span [class]="'stat-note ' + stat.tone">{{ stat.note }}</span>
+      </article>
+    }
+  </div>
+
+  <!-- Inbox -->
+  <div class="inbox card">
+
+    <!-- List -->
+    <div class="list-pane">
+      <div class="list-head">
+        <label class="search">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+          <input
+            type="search"
+            placeholder="Search #number, subject, business…"
+            [value]="search()"
+            (input)="setSearch($any($event.target).value)"
+            aria-label="Search tickets"
+          />
+        </label>
+
+        <div class="tabs" role="tablist">
+          @for (option of tabs; track option) {
+            <button
+              type="button"
+              role="tab"
+              class="tab"
+              [class.active]="tab() === option"
+              [attr.aria-selected]="tab() === option"
+              (click)="setTab(option)"
+            >
+              {{ tabLabels[option] }}
+              @if (tabCounts()[option] !== undefined) {
+                <span class="tab-count">{{ tabCounts()[option] }}</span>
+              }
+            </button>
+          }
+        </div>
+      </div>
+
+      <ul class="ticket-list">
+        @if (listError()) {
+          <li class="empty error">
+            {{ listError() }}
+            <button type="button" class="btn btn-xs" (click)="loadList()">Try again</button>
+          </li>
+        } @else {
+          @for (ticket of tickets(); track ticket.id) {
+            @let sla = slaLabel(ticket);
+            <li>
+              <button
+                type="button"
+                class="ticket-row"
+                [class.active]="ticket.id === selectedId()"
+                (click)="open(ticket.id)"
+              >
+                <div class="row-top">
+                  <span class="mono ticket-id">{{ ticket.reference }}</span>
+                  <span class="row-time" [attr.title]="formatDateTime(ticket.lastMessageAt ?? ticket.createdAt)">{{ timeAgo(ticket.lastMessageAt ?? ticket.createdAt, '') }}</span>
+                </div>
+                <strong class="row-subject">{{ ticket.subject }}</strong>
+                <div class="row-meta">
+                  <span>{{ ticket.tenant?.name ?? '—' }} · {{ ticket.assignee?.name ?? 'Unassigned' }}</span>
+                  <span [class]="'badge no-dot ' + priorityClass(ticket.priority)">{{ priorityLabels[ticket.priority] }}</span>
+                </div>
+                <span class="sla" [attr.data-state]="sla.state">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                  {{ sla.text }} · {{ statusLabels[ticket.status] }}
+                </span>
+              </button>
+            </li>
+          } @empty {
+            @if (!listLoading()) {
+              <li class="empty">No tickets here.</li>
+            }
+          }
+          @if (listLoading()) {
+            <li class="empty">Loading…</li>
+          } @else if (meta()?.hasNextPage) {
+            <li class="empty"><button type="button" class="btn btn-xs" (click)="loadList(meta()!.page + 1)">Load more</button></li>
+          }
+        }
+      </ul>
+    </div>
+
+    <!-- Detail -->
+    <div class="detail-pane">
+      @if (selected(); as ticket) {
+        @let sla = slaLabel(ticket);
+        <header class="detail-head">
+          <div>
+            <div class="detail-ids">
+              <span class="mono ticket-id">{{ ticket.reference }}</span>
+              <span [class]="'badge ' + statusClass(ticket.status)">{{ statusLabels[ticket.status] }}</span>
+            </div>
+            <h2>{{ ticket.subject }}</h2>
+            <p>
+              @if (ticket.tenant?.id) {
+                <a class="link-btn" routerLink="/super-admin/tenants" [queryParams]="{ tenant: ticket.tenant!.id }"><strong>{{ ticket.tenant!.name }}</strong></a>
+              } @else {
+                <strong>{{ ticket.tenant?.name ?? '—' }}</strong>
+              }
+              <span class="muted">
+                @if (ticket.branch) { · {{ ticket.branch.name }} }
+                @if (ticket.requester) { · {{ ticket.requester.name }} }
+                · {{ ticket.source === 'STAFF' ? 'Logged by staff' : 'From the tenant app' }}
+                · {{ formatDateTime(ticket.createdAt) }}
+              </span>
+            </p>
+          </div>
+        </header>
+
+        <div class="controls">
+          <label>
+            <span>Status</span>
+            <select class="select select-sm" [value]="ticket.status" [disabled]="!canEdit || saving()" (change)="setStatus($any($event.target).value)">
+              @for (option of statuses; track option) {
+                <option [value]="option" [selected]="option === ticket.status">{{ statusLabels[option] }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Priority</span>
+            <select class="select select-sm" [value]="ticket.priority" [disabled]="!canEdit || saving()" (change)="setPriority($any($event.target).value)">
+              @for (option of priorities; track option) {
+                <option [value]="option" [selected]="option === ticket.priority">{{ priorityLabels[option] }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Category</span>
+            <select class="select select-sm" [value]="ticket.category" [disabled]="!canEdit || saving()" (change)="setCategory($any($event.target).value)">
+              @for (option of categories; track option) {
+                <option [value]="option" [selected]="option === ticket.category">{{ categoryLabels[option] }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Assignee</span>
+            <select class="select select-sm" [value]="ticket.assignee?.id ?? ''" [disabled]="!canEdit || saving()" (change)="setAssignee($any($event.target).value)">
+              <option value="" [selected]="!ticket.assignee">Unassigned</option>
+              @for (option of assigneeOptions(); track option.id) {
+                <option [value]="option.id" [selected]="option.id === ticket.assignee?.id">
+                  {{ option.name }}{{ option.openCount !== null ? ' (' + option.openCount + ' open)' : '' }}
+                </option>
+              }
+            </select>
+          </label>
+          <div class="control-static">
+            <span>First reply SLA</span>
+            <span class="sla" [attr.data-state]="sla.state" [attr.title]="ticket.sla.firstReplyDueAt ? 'Due ' + formatDateTime(ticket.sla.firstReplyDueAt) : null">{{ sla.text }}</span>
+          </div>
+        </div>
+
+        @if (detailError()) {
+          <div class="empty error">
+            {{ detailError() }}
+            <button type="button" class="btn btn-xs" (click)="open(ticket.id)">Try again</button>
+          </div>
+        }
+
+        <ol class="thread">
+          @for (message of ticket.messages; track message.id || $index) {
+            <li [class.agent]="message.fromStaff" [class.internal]="message.isInternal">
+              <span class="msg-avatar">{{ initials(message.author) }}</span>
+              <div class="bubble">
+                <div class="bubble-head">
+                  <strong>{{ message.author }}@if (message.isInternal) { <span class="badge badge-warning no-dot">Internal note</span> }</strong>
+                  <small [attr.title]="formatDateTime(message.createdAt)">{{ timeAgo(message.createdAt, '') }}</small>
+                </div>
+                <p>{{ message.body }}</p>
+              </div>
+            </li>
+          } @empty {
+            <li class="muted">Loading the conversation…</li>
+          }
+        </ol>
+
+        @if (canEdit) {
+          @if (ticket.status !== 'CLOSED') {
+            <form class="composer" [formGroup]="replyForm" (ngSubmit)="sendReply()">
+              <textarea
+                rows="3"
+                formControlName="body"
+                maxlength="5000"
+                [placeholder]="replyForm.controls.isInternal.value ? 'Add a note only staff can see…' : 'Write a reply to ' + (ticket.requester?.name ?? ticket.tenant?.name ?? 'the tenant') + '…'"
+                (keydown.control.enter)="sendReply()"
+                aria-label="Reply"
+              ></textarea>
+              <div class="composer-actions">
+                <label class="check">
+                  <input type="checkbox" formControlName="isInternal" />
+                  Internal note
+                </label>
+                <div>
+                  @if (!replyForm.controls.isInternal.value && ticket.status !== 'SOLVED') {
+                    <button type="button" class="btn btn-sm" [disabled]="!replyForm.controls.body.value.trim() || saving()" (click)="sendReply(true)">Send &amp; solve</button>
+                  }
+                  <button type="submit" class="btn btn-sm btn-dark" [disabled]="!replyForm.controls.body.value.trim() || saving()">
+                    {{ replyForm.controls.isInternal.value ? 'Add note' : 'Send reply' }}
+                  </button>
+                </div>
+              </div>
+            </form>
+          } @else {
+            <div class="resolved-note">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+              This ticket is closed.
+              <button type="button" class="link-btn" (click)="setStatus('OPEN')">Reopen</button>
+            </div>
+          }
+        }
+      } @else {
+        <div class="empty detail-empty">Select a ticket to see the conversation.</div>
+      }
+    </div>
+  </div>
+
+  }
+
+</section>
+
+<!-- ============ NEW TICKET ============ -->
+@if (createOpen()) {
+  <div class="drawer-backdrop" (click)="closeCreate()"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-label="New ticket">
+    <header class="drawer-head">
+      <div class="drawer-title">
+        <div>
+          <strong>New ticket</strong>
+          <small>Log a request from a call or chat for a tenant</small>
+        </div>
+      </div>
+      <button type="button" class="icon-close" aria-label="Close" (click)="closeCreate()">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </header>
+
+    <form class="drawer-body stack" [formGroup]="createForm" (ngSubmit)="createTicket()" novalidate id="new-ticket">
+      <label class="field">
+        <span>Find the tenant</span>
+        <input class="input" type="search" placeholder="Business, owner, email or phone" (input)="findTenants($any($event.target).value)" />
+      </label>
+      <label class="field">
+        <span>Tenant</span>
+        <select class="select" formControlName="adminId">
+          <option value="" disabled>Choose a tenant</option>
+          @for (tenant of tenantResults(); track tenant.id) {
+            <option [value]="tenant.id">{{ tenant.businessName || tenant.name }} · {{ tenant.name }}</option>
+          }
+        </select>
+        @if (showError('adminId')) { <small class="error">Choose the tenant.</small> }
+        @if (createErrors()['adminId']) { <small class="error">{{ createErrors()['adminId'] }}</small> }
+      </label>
+      <label class="field">
+        <span>Subject</span>
+        <input class="input" formControlName="subject" maxlength="200" placeholder="e.g. Cannot print bill on 58 mm printer" />
+        @if (showError('subject')) { <small class="error">Enter a subject.</small> }
+      </label>
+      <label class="field">
+        <span>What happened</span>
+        <textarea class="input" rows="5" formControlName="body" maxlength="5000"></textarea>
+        @if (showError('body')) { <small class="error">Describe the request.</small> }
+      </label>
+      <div class="form-row">
+        <label class="field">
+          <span>Category</span>
+          <select class="select" formControlName="category">
+            @for (option of categories; track option) {
+              <option [value]="option">{{ categoryLabels[option] }}</option>
+            }
+          </select>
+        </label>
+        <label class="field">
+          <span>Priority</span>
+          <select class="select" formControlName="priority">
+            @for (option of priorities; track option) {
+              <option [value]="option">{{ priorityLabels[option] }}</option>
+            }
+          </select>
+        </label>
+      </div>
+      <label class="field">
+        <span>Assignee</span>
+        <select class="select" formControlName="assigneeId">
+          <option value="">Unassigned</option>
+          @for (option of assignees(); track option.id) {
+            <option [value]="option.id">{{ option.name }}</option>
+          }
+        </select>
+      </label>
+      @if (createErrors()['form']) {
+        <p class="notice danger">{{ createErrors()['form'] }}</p>
+      }
+    </form>
+
+    <footer class="drawer-foot">
+      <span class="spacer"></span>
+      <button type="button" class="btn btn-sm" (click)="closeCreate()">Cancel</button>
+      <button type="submit" form="new-ticket" class="btn btn-sm btn-primary" [disabled]="saving()">Log ticket</button>
+    </footer>
+  </aside>
+}
+
+@if (toast()) {
+  <div class="toast" [class.error]="toastError()" role="status">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+    {{ toast() }}
+  </div>
+}

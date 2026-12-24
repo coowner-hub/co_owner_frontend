@@ -1,0 +1,122 @@
+@let c = copy();
+<div class="drawer-backdrop dialog-backdrop" (click)="close()"></div>
+<div class="confirm bulk" role="alertdialog" aria-modal="true" aria-labelledby="bulk-title">
+  @if (result(); as r) {
+    <h2 id="bulk-title">
+      {{ c.title }}: {{ r.done.length }} done{{
+        r.failed.length ? ', ' + r.failed.length + ' failed' : ''
+      }}
+    </h2>
+    @if (r.failed.length) {
+      <p>These didn’t go through and stay selected:</p>
+      <ul class="bulk-list">
+        @for (f of r.failed; track f.id) {
+          <li>
+            <strong>{{ f.name }}</strong> <small class="error">{{ f.message }}</small>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p>All selected tenants were updated.</p>
+    }
+    <div class="confirm-actions">
+      <button type="button" class="btn btn-primary" (click)="closed.emit()">Done</button>
+    </div>
+  } @else {
+    @if (c.danger) {
+      <span class="confirm-icon">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 8v5M12 16.5v.5" />
+          <circle cx="12" cy="12" r="9" />
+        </svg>
+      </span>
+    }
+    <h2 id="bulk-title">
+      {{ c.title }} {{ targets().length }} tenant{{ targets().length === 1 ? '' : 's' }}?
+    </h2>
+    @switch (action()) {
+      @case ('suspend') {
+        <p>
+          Their owners and every manager and employee are signed out and blocked until you
+          reactivate them.
+        </p>
+      }
+      @case ('activate') {
+        <p>Their owners and staff can sign in again.</p>
+      }
+      @case ('delete') {
+        <p>
+          This can’t be undone. Open subscriptions are cancelled, pending payments closed, branches
+          removed, and everyone disabled and signed out. Payments and invoices are kept.
+        </p>
+      }
+      @case ('nudge') {
+        <p>
+          Each tenant gets a reminder of their next onboarding step. Tenants nudged in the last 24
+          hours are skipped by the API.
+        </p>
+      }
+    }
+    @if (skipped()) {
+      <p class="muted small">
+        {{ skipped() }} selected tenant{{ skipped() === 1 ? ' is' : 's are' }}
+        {{ action() === 'suspend' ? 'already suspended' : 'already active' }} and will be left
+        alone.
+      </p>
+    }
+
+    <ul class="bulk-list">
+      @for (row of targets(); track row.id) {
+        <li>
+          {{ row.businessName || row.name }} <small class="muted">{{ row.email }}</small>
+        </li>
+      }
+    </ul>
+
+    <form class="stack" [formGroup]="form" (ngSubmit)="run()" novalidate>
+      @if (action() === 'nudge') {
+        <label class="field">
+          <span>Note to add (optional)</span>
+          <textarea class="input" rows="2" formControlName="note" maxlength="500"></textarea>
+        </label>
+      } @else {
+        <label class="field">
+          <span>Reason (applies to all)</span>
+          <textarea class="input" rows="2" formControlName="reason" maxlength="500"></textarea>
+          @if (form.controls.reason.touched && reasonInvalid()) {
+            <small class="error">Give a reason of at least {{ c.minReason }} characters.</small>
+          }
+        </label>
+      }
+      @if (action() === 'delete') {
+        <label class="field">
+          <span>Type <strong>DELETE</strong> to confirm</span>
+          <input
+            class="input"
+            formControlName="confirm"
+            autocomplete="off"
+            aria-label="Type DELETE"
+          />
+        </label>
+      }
+    </form>
+
+    <div class="confirm-actions">
+      <button type="button" class="btn" [disabled]="running()" (click)="close()">Cancel</button>
+      <button
+        type="button"
+        class="btn"
+        [class.btn-danger]="c.danger"
+        [class.btn-primary]="!c.danger"
+        [disabled]="running() || !targets().length || (action() === 'delete' && confirmInvalid())"
+        (click)="run()"
+      >
+        @if (running()) {
+          {{ c.going }} {{ progress() }} of {{ targets().length }}…
+        } @else {
+          {{ c.verb }} {{ targets().length }}
+        }
+      </button>
+    </div>
+  }
+</div>

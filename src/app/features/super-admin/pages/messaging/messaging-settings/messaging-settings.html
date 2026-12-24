@@ -1,0 +1,68 @@
+<article class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Messaging settings</h2>
+      <p class="card-subtitle">{{ canEdit ? 'Changes are recorded in the audit log.' : 'Only a super admin can change these.' }}</p>
+    </div>
+  </div>
+
+  @if (loadError()) {
+    <div class="empty error">{{ loadError() }} <button type="button" class="btn btn-xs" (click)="load()">Try again</button></div>
+  } @else if (settings(); as s) {
+    <form class="stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <p class="notice" [class.danger]="!s.whatsappConfigured">
+        WhatsApp keys: <strong>{{ s.whatsappConfigured ? 'configured on the server' : 'missing on the server' }}</strong> ·
+        Template management: <strong>{{ s.templatesConfigured ? 'configured' : 'not configured' }}</strong>
+      </p>
+
+      <label class="switch-row">
+        <input type="checkbox" formControlName="whatsappEnabled" />
+        <span>
+          <strong>Send WhatsApp messages</strong>
+          <small class="muted">The master switch for every WhatsApp send (reminders, nudges, ticket replies). Test sends work even when it’s off.</small>
+        </span>
+      </label>
+
+      <label class="field narrow">
+        <span>Default country code</span>
+        <input class="input" formControlName="defaultCountryCode" inputmode="numeric" placeholder="91" />
+        @if (form.controls.defaultCountryCode.invalid && form.controls.defaultCountryCode.touched) {
+          <small class="error">Digits only, e.g. 91.</small>
+        }
+      </label>
+
+      <p class="section-label">Rates per conversation (₹), used for the cost estimate</p>
+      <div class="form-row">
+        <label class="field">
+          <span>Utility</span>
+          <input class="input" type="number" min="0" max="100" step="0.01" formControlName="utilityRate" />
+        </label>
+        <label class="field">
+          <span>Marketing</span>
+          <input class="input" type="number" min="0" max="100" step="0.01" formControlName="marketingRate" />
+        </label>
+        <label class="field">
+          <span>Authentication</span>
+          <input class="input" type="number" min="0" max="100" step="0.01" formControlName="authenticationRate" />
+        </label>
+      </div>
+      @if (form.invalid && form.touched) {
+        <small class="error">Rates must be between 0 and 100.</small>
+      }
+
+      @if (errors()['form']) {
+        <p class="notice danger">{{ errors()['form'] }}</p>
+      }
+
+      @if (canEdit) {
+        <div>
+          <button type="submit" class="btn btn-sm btn-primary" [disabled]="saving() || form.pristine">
+            {{ saving() ? 'Saving…' : 'Save settings' }}
+          </button>
+        </div>
+      }
+    </form>
+  } @else {
+    <div class="empty">Loading…</div>
+  }
+</article>

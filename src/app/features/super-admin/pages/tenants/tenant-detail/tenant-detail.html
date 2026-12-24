@@ -1,0 +1,1409 @@
+<div class="drawer-backdrop" (click)="closed.emit()"></div>
+<aside class="drawer wide" role="dialog" aria-modal="true" [attr.aria-label]="displayName()">
+  <header class="drawer-head">
+    <div class="drawer-title">
+      <span class="avatar">{{ initials(displayName()) }}</span>
+      <div>
+        <strong>{{ displayName() }}</strong>
+        @if (detail(); as d) {
+          <small>{{ d.name }} · {{ d.email }}</small>
+        }
+      </div>
+    </div>
+    <button type="button" class="icon-close" aria-label="Close" (click)="closed.emit()">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+    </button>
+  </header>
+
+  @if (detail(); as d) {
+    <div class="drawer-body stack" [class.is-loading]="loading()">
+      <div class="drawer-badges">
+        <span
+          class="badge no-dot"
+          [class.badge-success]="d.status === 'ACTIVE'"
+          [class.badge-danger]="d.status !== 'ACTIVE'"
+        >
+          {{ statusLabels[d.status] }}
+        </span>
+        <span class="badge no-dot badge-neutral">{{ industryName() }}</span>
+        @if (d.trialUsed) {
+          <span class="badge no-dot badge-info">Trial used</span>
+        }
+      </div>
+
+      @if (d.status !== 'ACTIVE') {
+        <p class="notice danger">
+          Suspended: the owner and everyone in its branches can't sign in.
+          @if (d.statusReason ?? row()?.statusReason; as reason) {
+            Reason: {{ reason }}
+          }
+        </p>
+      }
+
+      <div class="totals">
+        <div>
+          <span>Branches</span
+          ><strong
+            >{{ d.totals.activeBranches }}<small>/{{ d.totals.branches }} active</small></strong
+          >
+        </div>
+        <div>
+          <span>MRR</span><strong>{{ formatMoney(d.totals.mrr) }}</strong>
+        </div>
+        <div>
+          <span>Lifetime paid</span><strong>{{ formatMoney(d.totals.lifetimePaid) }}</strong>
+        </div>
+        <div [class.warn]="d.totals.pendingPayments > 0">
+          <span>Pending payments</span><strong>{{ d.totals.pendingPayments }}</strong>
+        </div>
+      </div>
+
+      <nav class="seg" role="tablist" aria-label="Tenant sections">
+        <button
+          type="button"
+          role="tab"
+          [class.on]="tab() === 'overview'"
+          [attr.aria-selected]="tab() === 'overview'"
+          (click)="setTab('overview')"
+        >
+          Overview
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [class.on]="tab() === 'branches'"
+          [attr.aria-selected]="tab() === 'branches'"
+          (click)="setTab('branches')"
+        >
+          Branches · {{ d.branches.length }}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [class.on]="tab() === 'payments'"
+          [attr.aria-selected]="tab() === 'payments'"
+          (click)="setTab('payments')"
+        >
+          Payments
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [class.on]="tab() === 'notes'"
+          [attr.aria-selected]="tab() === 'notes'"
+          (click)="setTab('notes')"
+        >
+          Notes · {{ d.noteCount }}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [class.on]="tab() === 'activity'"
+          [attr.aria-selected]="tab() === 'activity'"
+          (click)="setTab('activity')"
+        >
+          Activity
+        </button>
+        @if (canManage) {
+          <button
+            type="button"
+            role="tab"
+            [class.on]="tab() === 'sessions'"
+            [attr.aria-selected]="tab() === 'sessions'"
+            (click)="setTab('sessions')"
+          >
+            Sessions
+          </button>
+        }
+      </nav>
+
+      @switch (tab()) {
+        <!-- ============ OVERVIEW ============ -->
+        @case ('overview') {
+          @if (newPassword(); as password) {
+            <div class="notice warning stack-sm">
+              <span
+                >New temporary password for {{ d.email }}. Share it securely; it won't be shown
+                again.</span
+              >
+              <span class="password-row">
+                <strong class="mono">{{ password }}</strong>
+                <button type="button" class="btn btn-xs" (click)="copy(password)">Copy</button>
+                <button type="button" class="btn btn-xs" (click)="newPassword.set(null)">
+                  Hide
+                </button>
+              </span>
+            </div>
+          }
+
+          @if (editing()) {
+            <form class="stack" [formGroup]="editForm" (ngSubmit)="saveProfile()" novalidate>
+              <h3 class="section-label">Owner</h3>
+              <div class="form-row">
+                <label class="field">
+                  <span>Name</span>
+                  <input class="input" formControlName="name" autocomplete="off" />
+                  @if (editInvalid('name')) {
+                    <small class="error">Enter 2 to 100 characters.</small>
+                  } @else if (editErrors()['name']) {
+                    <small class="error">{{ editErrors()['name'] }}</small>
+                  }
+                </label>
+                <label class="field">
+                  <span>Phone</span>
+                  <input class="input" formControlName="phone" inputmode="tel" autocomplete="off" />
+                  @if (editInvalid('phone')) {
+                    <small class="error">Enter 10 to 15 digits.</small>
+                  } @else if (editErrors()['phone']) {
+                    <small class="error">{{ editErrors()['phone'] }}</small>
+                  }
+                </label>
+              </div>
+              <label class="field">
+                <span>Email (their sign-in)</span>
+                <input class="input" type="email" formControlName="email" autocomplete="off" />
+                @if (editInvalid('email')) {
+                  <small class="error">Enter a valid email address.</small>
+                } @else if (editErrors()['email']) {
+                  <small class="error">{{ editErrors()['email'] }}</small>
+                }
+              </label>
+
+              <h3 class="section-label">Business</h3>
+              <div class="form-row">
+                <label class="field">
+                  <span>Business name</span>
+                  <input class="input" formControlName="businessName" autocomplete="off" />
+                  @if (editInvalid('businessName')) {
+                    <small class="error">Enter 2 to 150 characters.</small>
+                  } @else if (editErrors()['businessName']) {
+                    <small class="error">{{ editErrors()['businessName'] }}</small>
+                  }
+                </label>
+                <label class="field">
+                  <span>Industry</span>
+                  <select class="select" formControlName="businessType">
+                    @for (industry of industries(); track industry.code) {
+                      <option
+                        [value]="industry.code"
+                        [disabled]="!industry.isActive && industry.code !== d.businessType"
+                      >
+                        {{ industry.name }}{{ industry.isActive ? '' : ' (archived)' }}
+                      </option>
+                    }
+                  </select>
+                  @if (editErrors()['businessType']) {
+                    <small class="error">{{ editErrors()['businessType'] }}</small>
+                  }
+                </label>
+              </div>
+              <div class="form-row">
+                <label class="field">
+                  <span>GSTIN</span>
+                  <input
+                    class="input mono"
+                    formControlName="gstin"
+                    maxlength="15"
+                    autocomplete="off"
+                  />
+                  @if (editErrors()['gstin']) {
+                    <small class="error">{{ editErrors()['gstin'] }}</small>
+                  }
+                </label>
+                <label class="field">
+                  <span>PAN</span>
+                  <input
+                    class="input mono"
+                    formControlName="panNumber"
+                    maxlength="10"
+                    autocomplete="off"
+                  />
+                  @if (editErrors()['panNumber']) {
+                    <small class="error">{{ editErrors()['panNumber'] }}</small>
+                  }
+                </label>
+              </div>
+              <label class="field">
+                <span>Address</span>
+                <input class="input" formControlName="address" maxlength="255" autocomplete="off" />
+              </label>
+              <div class="form-row">
+                <label class="field">
+                  <span>City</span>
+                  <input class="input" formControlName="city" autocomplete="off" />
+                  @if (editInvalid('city')) {
+                    <small class="error">Enter at least 2 characters.</small>
+                  }
+                </label>
+                <label class="field">
+                  <span>State</span>
+                  <input class="input" formControlName="state" autocomplete="off" />
+                  @if (editInvalid('state')) {
+                    <small class="error">Enter at least 2 characters.</small>
+                  }
+                </label>
+              </div>
+              <label class="field">
+                <span>Profile notes</span>
+                <textarea
+                  class="input"
+                  rows="3"
+                  formControlName="notes"
+                  maxlength="2000"
+                ></textarea>
+              </label>
+              <div class="row-actions">
+                <button type="button" class="btn btn-sm" (click)="editing.set(false)">
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  class="btn btn-sm btn-primary"
+                  [disabled]="busy() || !editForm.dirty"
+                >
+                  Save details
+                </button>
+              </div>
+            </form>
+          } @else {
+            <dl class="facts">
+              <div>
+                <dt>Owner</dt>
+                <dd>{{ d.name }}</dd>
+              </div>
+              <div>
+                <dt>Phone</dt>
+                <dd>{{ d.phone || '—' }}</dd>
+              </div>
+              <div>
+                <dt>Email</dt>
+                <dd>{{ d.email }}</dd>
+              </div>
+              <div>
+                <dt>Industry</dt>
+                <dd>{{ industryName() }}</dd>
+              </div>
+              <div>
+                <dt>GSTIN</dt>
+                <dd class="mono">{{ profile('gstin') || '—' }}</dd>
+              </div>
+              <div>
+                <dt>PAN</dt>
+                <dd class="mono">{{ profile('panNumber') || '—' }}</dd>
+              </div>
+              <div class="wide">
+                <dt>Address</dt>
+                <dd>{{ address() }}</dd>
+              </div>
+              @if (profile('notes')) {
+                <div class="wide">
+                  <dt>Profile notes</dt>
+                  <dd class="pre">{{ profile('notes') }}</dd>
+                </div>
+              }
+              <div>
+                <dt>Joined</dt>
+                <dd>
+                  {{ formatDate(d.createdAt ?? row()?.createdAt)
+                  }}{{ d.createdBy?.name ? ' by ' + d.createdBy?.name : '' }}
+                </dd>
+              </div>
+              <div>
+                <dt>Password</dt>
+                <dd>
+                  {{
+                    (d.mustChangePassword ?? row()?.mustChangePassword)
+                      ? 'Temporary, not changed yet'
+                      : 'Set'
+                  }}
+                </dd>
+              </div>
+              <div>
+                <dt>Last sign-in</dt>
+                <dd>{{ formatDateTime(d.lastLoginAt ?? row()?.lastLoginAt, 'Never') }}</dd>
+              </div>
+              <div>
+                <dt>Last active</dt>
+                <dd>{{ timeAgo(d.lastActiveAt ?? row()?.lastActiveAt) }}</dd>
+              </div>
+            </dl>
+            @if (canEdit) {
+              <div>
+                <button type="button" class="btn btn-sm" (click)="startEdit()">Edit details</button>
+              </div>
+            }
+          }
+
+          @if (d.featureOverrides.length) {
+            <p class="muted small">
+              {{ d.featureOverrides.length }} feature flag override{{
+                d.featureOverrides.length === 1 ? '' : 's'
+              }}
+              for this tenant.
+              <a routerLink="/super-admin/industries" class="link-btn"
+                >Manage in Industries &amp; flags</a
+              >
+            </p>
+          }
+
+          @if (deleteOpen()) {
+            <div class="confirm-box delete-box">
+              <p>
+                <strong>Delete {{ deleteName() }} for good?</strong> Open subscriptions are
+                cancelled, pending payments closed, branches removed, and the owner and every staff
+                member disabled and signed out. Payments and invoices are kept. This can't be
+                undone, so export the data first if you need it.
+              </p>
+              <form
+                class="stack-sm"
+                [formGroup]="deleteForm"
+                (ngSubmit)="confirmDelete()"
+                novalidate
+              >
+                <label class="field">
+                  <span
+                    >Type <strong>{{ deleteName() }}</strong> to confirm</span
+                  >
+                  <input
+                    class="input"
+                    formControlName="confirmName"
+                    autocomplete="off"
+                    aria-label="Business name"
+                  />
+                  @if (deleteForm.controls.confirmName.touched && !deleteNameMatches()) {
+                    <small class="error">This must match the business name exactly.</small>
+                  }
+                </label>
+                <label class="field">
+                  <span>Why are you deleting this tenant?</span>
+                  <textarea
+                    class="input"
+                    rows="3"
+                    formControlName="reason"
+                    maxlength="500"
+                  ></textarea>
+                  @if (deleteForm.controls.reason.invalid && deleteForm.controls.reason.touched) {
+                    <small class="error">Give a reason of at least 10 characters.</small>
+                  }
+                </label>
+              </form>
+              <div class="row-actions">
+                <button type="button" class="btn btn-sm" (click)="deleteOpen.set(false)">
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-danger"
+                  [disabled]="busy() || !deleteNameMatches()"
+                  (click)="confirmDelete()"
+                >
+                  {{ busy() ? 'Deleting…' : 'Delete tenant' }}
+                </button>
+              </div>
+            </div>
+          }
+
+          @if (ownerAction(); as action) {
+            <div class="confirm-box">
+              @if (action === 'reset') {
+                <p>
+                  Give <strong>{{ d.name }}</strong> ({{ d.email }}) a new temporary password?
+                  They're signed out now and must change it when they next sign in.
+                  @if (d.status !== 'ACTIVE') {
+                    The tenant is suspended, so they can only sign in after you reactivate it.
+                  }
+                </p>
+                <form
+                  class="stack-sm"
+                  [formGroup]="passwordForm"
+                  (ngSubmit)="confirmOwner()"
+                  novalidate
+                >
+                  <label class="radio-row"
+                    ><input type="radio" formControlName="mode" value="generate" /> Generate one for
+                    me</label
+                  >
+                  <label class="radio-row"
+                    ><input type="radio" formControlName="mode" value="custom" /> Set it
+                    myself</label
+                  >
+                  @if (passwordForm.controls.mode.value === 'custom') {
+                    <div class="password-row">
+                      <input
+                        class="input mono"
+                        formControlName="password"
+                        autocomplete="new-password"
+                        maxlength="128"
+                        placeholder="Temporary password"
+                        aria-label="Temporary password"
+                      />
+                      <button type="button" class="btn btn-xs" (click)="suggestPassword()">
+                        Suggest
+                      </button>
+                    </div>
+                    @if (passwordInvalid() && passwordForm.controls.password.touched) {
+                      <small class="error"
+                        >8–128 characters with upper and lower case letters, a number and a
+                        symbol.</small
+                      >
+                    }
+                  }
+                </form>
+              } @else {
+                <form [formGroup]="reasonForm" (ngSubmit)="confirmOwner()" novalidate>
+                  <label class="field">
+                    <span>{{
+                      action === 'suspend'
+                        ? 'Why are you suspending this tenant?'
+                        : 'Why are you reactivating this tenant?'
+                    }}</span>
+                    <textarea
+                      class="input"
+                      rows="3"
+                      formControlName="reason"
+                      maxlength="500"
+                    ></textarea>
+                    @if (reasonInvalid()) {
+                      <small class="error">Give a reason of at least 5 characters.</small>
+                    }
+                    @if (action === 'suspend') {
+                      <small class="muted"
+                        >The owner and every manager and employee are signed out and blocked. Branch
+                        statuses stay as they are, so reactivating restores everything.</small
+                      >
+                    }
+                  </label>
+                </form>
+              }
+              <div class="row-actions">
+                <button type="button" class="btn btn-sm" (click)="ownerAction.set(null)">
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  [class.btn-danger]="action === 'suspend'"
+                  [class.btn-primary]="action !== 'suspend'"
+                  [disabled]="busy()"
+                  (click)="confirmOwner()"
+                >
+                  {{
+                    action === 'reset'
+                      ? 'Reset password'
+                      : action === 'suspend'
+                        ? 'Suspend tenant'
+                        : 'Reactivate'
+                  }}
+                </button>
+              </div>
+            </div>
+          }
+
+          @if (snapshot(); as v) {
+            <section class="snapshot" aria-label="Tenant details">
+              <header class="snapshot-head">
+                <div>
+                  <strong>Viewing as {{ v.businessName || v.name }}</strong>
+                  <small class="muted">Read-only, from the tenant record just now</small>
+                </div>
+                <button type="button" class="btn btn-xs" (click)="snapshot.set(null)">Close</button>
+              </header>
+
+              <dl class="snapshot-grid">
+                <div>
+                  <dt>Business</dt>
+                  <dd>{{ v.businessName || '—' }}</dd>
+                </div>
+                <div>
+                  <dt>Industry</dt>
+                  <dd>{{ v.industry?.name ?? v.businessType ?? '—' }}</dd>
+                </div>
+                <div>
+                  <dt>Owner</dt>
+                  <dd>{{ v.name }}</dd>
+                </div>
+                <div>
+                  <dt>Status</dt>
+                  <dd>
+                    {{ statusLabels[v.status] }}{{ v.statusReason ? ' · ' + v.statusReason : '' }}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Email</dt>
+                  <dd>{{ v.email }}</dd>
+                </div>
+                <div>
+                  <dt>Phone</dt>
+                  <dd>{{ v.phone || '—' }}</dd>
+                </div>
+                <div>
+                  <dt>GSTIN</dt>
+                  <dd class="mono">{{ v.profile?.gstin || '—' }}</dd>
+                </div>
+                <div>
+                  <dt>PAN</dt>
+                  <dd class="mono">{{ v.profile?.panNumber || '—' }}</dd>
+                </div>
+                <div class="wide">
+                  <dt>Address</dt>
+                  <dd>{{ address() }}</dd>
+                </div>
+                <div>
+                  <dt>Joined</dt>
+                  <dd>{{ formatDate(v.createdAt) }}</dd>
+                </div>
+                <div>
+                  <dt>Last sign-in</dt>
+                  <dd>{{ formatDateTime(v.lastLoginAt, 'Never') }}</dd>
+                </div>
+                <div>
+                  <dt>Free trial</dt>
+                  <dd>{{ v.trialUsed ? 'Used' : 'Not used yet' }}</dd>
+                </div>
+                <div>
+                  <dt>Feature overrides</dt>
+                  <dd>{{ v.featureOverrides.length }}</dd>
+                </div>
+              </dl>
+
+              <h3>Branches · {{ v.totals.activeBranches }}/{{ v.totals.branches }} active</h3>
+              <ul class="snapshot-branches">
+                @for (branch of v.branches; track branch.id) {
+                  <li>
+                    <div class="snapshot-branch-head">
+                      <strong>{{ branch.name }}</strong>
+                      <span class="muted"
+                        >{{ branch.code }}{{ branch.city ? ' · ' + branch.city : '' }}</span
+                      >
+                      <span
+                        class="badge no-dot"
+                        [class.badge-success]="branch.status === 'ACTIVE'"
+                        [class.badge-danger]="branch.status !== 'ACTIVE'"
+                        >{{ branchStatusLabels[branch.status] }}</span
+                      >
+                    </div>
+                    <small class="muted">
+                      Manager: {{ branch.manager?.name || '—' }} ·
+                      {{ branch.employeeCount }} employee{{
+                        branch.employeeCount === 1 ? '' : 's'
+                      }}
+                      · MRR {{ formatMoney(branch.subscription.mrr) }}
+                    </small>
+                    @for (p of periods(branch); track p.sub.id) {
+                      <small>
+                        <strong>{{ p.label }}:</strong> {{ p.sub.plan.name }} ({{
+                          p.sub.billingCycle === 'TRIAL'
+                            ? 'trial'
+                            : p.sub.billingCycle.toLowerCase()
+                        }}) · {{ subStatusLabels[p.sub.status] }} ·
+                        {{ formatDate(p.sub.startsAt) }} – {{ formatDate(p.sub.endsAt) }}
+                        @if (p.sub.cancelAtPeriodEnd) {
+                          · cancels at period end
+                        }
+                      </small>
+                    } @empty {
+                      <small class="muted">No subscription</small>
+                    }
+                  </li>
+                } @empty {
+                  <li class="muted">No branches.</li>
+                }
+              </ul>
+
+              <dl class="snapshot-grid">
+                <div>
+                  <dt>MRR</dt>
+                  <dd>{{ formatMoney(v.totals.mrr) }}</dd>
+                </div>
+                <div>
+                  <dt>Lifetime paid</dt>
+                  <dd>{{ formatMoney(v.totals.lifetimePaid) }}</dd>
+                </div>
+                <div>
+                  <dt>Pending payments</dt>
+                  <dd>{{ v.totals.pendingPayments }}</dd>
+                </div>
+                <div>
+                  <dt>Notes</dt>
+                  <dd>{{ v.noteCount }}</dd>
+                </div>
+              </dl>
+            </section>
+          }
+        }
+
+        <!-- ============ BRANCHES ============ -->
+        @case ('branches') {
+          @if (canEdit) {
+            <div>
+              <button type="button" class="btn btn-sm" (click)="branchEditor.set({ branch: null })">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                Add branch
+              </button>
+            </div>
+          }
+          @for (branch of d.branches; track branch.id) {
+            @let sub = branch.subscription;
+            <article class="branch">
+              <header class="branch-head">
+                <div>
+                  <strong>{{ branch.name }}</strong>
+                  <small class="mono">{{ branch.code }}</small>
+                  @if (branch.city) {
+                    <small>{{ branch.city }}</small>
+                  }
+                </div>
+                <span [class]="'badge no-dot ' + branchBadge(branch.status)">{{
+                  branchStatusLabels[branch.status]
+                }}</span>
+              </header>
+              <p class="muted small">
+                {{ branch.manager?.name ? 'Manager: ' + branch.manager?.name : 'No manager yet' }} ·
+                {{ branch.employeeCount }} employee{{ branch.employeeCount === 1 ? '' : 's' }}
+              </p>
+
+              @if (sub.current; as cur) {
+                <div class="plan-line">
+                  <span
+                    ><strong>{{ cur.plan.name }}</strong> · {{ cycleLabel(cur) }}</span
+                  >
+                  <span [class]="'badge no-dot ' + subBadge(cur.status)">{{
+                    subStatusLabels[cur.status]
+                  }}</span>
+                  <span class="muted"
+                    >{{ isTrial(cur) ? 'Trial ends' : 'Until' }} {{ formatDate(cur.endsAt) }}</span
+                  >
+                  @if (!isTrial(cur)) {
+                    <span class="muted">· {{ formatMoney(sub.mrr) }}/mo</span>
+                  }
+                </div>
+                @if (cur.cancelAtPeriodEnd) {
+                  <p class="notice warning">
+                    Cancels on {{ formatDate(cur.endsAt) }}.
+                    @if (canBill) {
+                      <button
+                        type="button"
+                        class="link-btn"
+                        [disabled]="busy()"
+                        (click)="resume(branch)"
+                      >
+                        Keep it running
+                      </button>
+                    }
+                  </p>
+                }
+                @if (cur.scheduledPlan; as next) {
+                  <p class="notice">
+                    Switches to <strong>{{ next.name }}</strong>{{ scheduledCycle(cur) }} on
+                    {{ formatDate(cur.endsAt) }}.
+                    @if (canBill) {
+                      <button
+                        type="button"
+                        class="link-btn"
+                        [disabled]="busy()"
+                        (click)="cancelScheduled(branch)"
+                      >
+                        Cancel change
+                      </button>
+                    }
+                  </p>
+                }
+              } @else if (!sub.pastDue && !sub.pending) {
+                <p class="notice">No running plan or trial.</p>
+              }
+              @if (sub.pastDue; as due) {
+                <p class="notice danger">
+                  Past due: {{ due.plan.name }} ended {{ formatDate(due.endsAt) }} unpaid.
+                  @if (due.graceEndsAt) {
+                    The branch works until {{ formatDate(due.graceEndsAt) }}.
+                  }
+                </p>
+              }
+              @if (sub.pending; as pend) {
+                <p class="notice warning">
+                  Payment pending for {{ pend.plan.name }} ({{ formatMoney(pend.pricePaid) }}). It
+                  starts once the payment is verified.
+                </p>
+              }
+              @if (sub.upcoming; as up) {
+                <p class="notice">
+                  Renewed: {{ up.plan.name }} from {{ formatDate(up.startsAt) }} to
+                  {{ formatDate(up.endsAt) }}.
+                </p>
+              }
+
+              @if (branchAction(); as pending) {
+                @if (pending.branch.id === branch.id) {
+                  <form
+                    class="confirm-box"
+                    [formGroup]="branchReasonForm"
+                    (ngSubmit)="confirmBranch()"
+                    novalidate
+                  >
+                    <label class="field">
+                      <span>{{
+                        pending.action === 'suspend'
+                          ? 'Why are you suspending this branch?'
+                          : 'Why are you reactivating this branch?'
+                      }}</span>
+                      <textarea
+                        class="input"
+                        rows="2"
+                        formControlName="reason"
+                        maxlength="500"
+                      ></textarea>
+                      @if (branchReasonInvalid()) {
+                        <small class="error">Give a reason of at least 5 characters.</small>
+                      }
+                    </label>
+                    <div class="row-actions">
+                      <button type="button" class="btn btn-xs" (click)="branchAction.set(null)">
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        class="btn btn-xs"
+                        [class.btn-danger]="pending.action === 'suspend'"
+                        [class.btn-primary]="pending.action !== 'suspend'"
+                        [disabled]="busy()"
+                      >
+                        {{ pending.action === 'suspend' ? 'Suspend branch' : 'Reactivate branch' }}
+                      </button>
+                    </div>
+                  </form>
+                }
+              }
+
+              @if (billingPanel(); as bp) {
+                @if (bp.branch.id === branch.id) {
+                  <div class="confirm-box">
+                    @if (bp.kind === 'remind') {
+                      <p>
+                        Send <strong>{{ branch.name }}</strong> a payment reminder now? The message
+                        follows the branch’s state: trial ending, renewal due, overdue or inactive.
+                      </p>
+                      <label class="field">
+                        <span>Send by</span>
+                        <select
+                          class="select"
+                          aria-label="Reminder channel"
+                          (change)="remindChannel.set($any($event.target).value)"
+                        >
+                          <option value="BOTH" [selected]="remindChannel() === 'BOTH'">
+                            E-mail and WhatsApp
+                          </option>
+                          <option value="EMAIL" [selected]="remindChannel() === 'EMAIL'">
+                            E-mail
+                          </option>
+                          <option value="WHATSAPP" [selected]="remindChannel() === 'WHATSAPP'">
+                            WhatsApp
+                          </option>
+                        </select>
+                      </label>
+                      <div class="row-actions">
+                        <button type="button" class="btn btn-xs" (click)="billingPanel.set(null)">
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-xs btn-primary"
+                          [disabled]="busy()"
+                          (click)="sendReminder()"
+                        >
+                          {{ busy() ? 'Sending…' : 'Send reminder' }}
+                        </button>
+                      </div>
+                    } @else {
+                      <p><strong>Autopay</strong> · Razorpay UPI autopay, card or e-mandate</p>
+                      @if (autopayError()) {
+                        <small class="error">{{ autopayError() }}</small>
+                      } @else if (autopay(); as ap) {
+                        @if (!ap.razorpayConfigured) {
+                          <small class="muted"
+                            >Razorpay isn’t set up on the platform, so autopay can’t be used
+                            yet.</small
+                          >
+                        }
+                        @if (ap.current; as m) {
+                          <div class="autopay-current">
+                            <span [class]="'badge no-dot badge-' + mandateTone(m.status)">{{
+                              mandateLabels[m.status] ?? m.status
+                            }}</span>
+                            <span>
+                              {{ m.plan?.name ?? '—' }} · {{ m.billingCycle?.toLowerCase() }} ·
+                              {{ formatMoney(m.amount) }}
+                            </span>
+                            <small class="muted">
+                              {{ m.chargedCount }} charge{{ m.chargedCount === 1 ? '' : 's' }} ·
+                              {{
+                                m.lastChargedAt
+                                  ? 'last ' + formatDate(m.lastChargedAt)
+                                  : 'first ' + formatDate(m.firstChargeAt)
+                              }}
+                            </small>
+                            @if (m.failureReason) {
+                              <small class="error">{{ m.failureReason }}</small>
+                            }
+                          </div>
+                          @if (m.status === 'CREATED' && m.authorizationUrl) {
+                            <div class="password-row">
+                              <input
+                                class="input mono"
+                                readonly
+                                [value]="m.authorizationUrl"
+                                aria-label="Autopay link"
+                              />
+                              <button
+                                type="button"
+                                class="btn btn-xs"
+                                (click)="copy(m.authorizationUrl!)"
+                              >
+                                Copy
+                              </button>
+                            </div>
+                            <small class="muted"
+                              >Share this with the tenant to authorise the mandate.</small
+                            >
+                          }
+                          @if (canBillFull && mandateLive(m.status)) {
+                            @if (autopayCancelling()) {
+                              <form
+                                [formGroup]="autopayCancelForm"
+                                (ngSubmit)="cancelAutopay()"
+                                novalidate
+                              >
+                                <label class="field">
+                                  <span>Why cancel autopay?</span>
+                                  <input class="input" formControlName="reason" maxlength="500" />
+                                  @if (
+                                    autopayCancelForm.controls.reason.invalid &&
+                                    autopayCancelForm.controls.reason.touched
+                                  ) {
+                                    <small class="error"
+                                      >Give a reason of at least 3 characters.</small
+                                    >
+                                  }
+                                </label>
+                              </form>
+                            }
+                          }
+                        } @else if (canBill && ap.razorpayConfigured) {
+                          <small class="muted">
+                            No autopay yet. The first charge is when the current paid period or
+                            trial ends (at once during grace days).
+                          </small>
+                          @if (autopayNeedsPlan(branch)) {
+                            <form class="form-row" [formGroup]="autopayForm" novalidate>
+                              <label class="field">
+                                <span>Plan</span>
+                                <select class="select" formControlName="planCode">
+                                  @for (p of plans(); track p.code) {
+                                    <option [value]="p.code">{{ p.name }}</option>
+                                  }
+                                </select>
+                              </label>
+                              <label class="field">
+                                <span>Billing</span>
+                                <select class="select" formControlName="billingCycle">
+                                  <option value="MONTHLY">Monthly</option>
+                                  <option value="YEARLY">Yearly</option>
+                                </select>
+                              </label>
+                            </form>
+                          }
+                        }
+                        @if (ap.history.length) {
+                          <small class="muted">
+                            Earlier: {{ ap.history.length }} mandate{{
+                              ap.history.length === 1 ? '' : 's'
+                            }}
+                            (latest
+                            {{ mandateLabels[ap.history[0].status] ?? ap.history[0].status }})
+                          </small>
+                        }
+                        <div class="row-actions">
+                          <button type="button" class="btn btn-xs" (click)="billingPanel.set(null)">
+                            Close
+                          </button>
+                          @if (ap.current; as m) {
+                            @if (canBillFull && mandateLive(m.status)) {
+                              @if (autopayCancelling()) {
+                                <button
+                                  type="button"
+                                  class="btn btn-xs btn-danger"
+                                  [disabled]="busy()"
+                                  (click)="cancelAutopay()"
+                                >
+                                  {{ busy() ? 'Cancelling…' : 'Cancel autopay' }}
+                                </button>
+                              } @else {
+                                <button
+                                  type="button"
+                                  class="btn btn-xs danger"
+                                  (click)="autopayCancelling.set(true)"
+                                >
+                                  Cancel autopay
+                                </button>
+                              }
+                            }
+                          } @else if (canBill && ap.razorpayConfigured) {
+                            <button
+                              type="button"
+                              class="btn btn-xs btn-primary"
+                              [disabled]="busy()"
+                              (click)="setupAutopay()"
+                            >
+                              {{ busy() ? 'Setting up…' : 'Set up autopay' }}
+                            </button>
+                          }
+                        </div>
+                      } @else {
+                        <small class="muted">Loading…</small>
+                      }
+                    }
+                  </div>
+                }
+              }
+
+              <footer class="branch-actions">
+                @if (canBill) {
+                  <button type="button" class="btn btn-xs" (click)="openBilling(branch, 'remind')">
+                    Remind
+                  </button>
+                  <button type="button" class="btn btn-xs" (click)="openBilling(branch, 'autopay')">
+                    Autopay
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-xs"
+                    (click)="openSubscription(branch, 'change')"
+                  >
+                    Change plan
+                  </button>
+                  @if (canRenew(branch)) {
+                    <button
+                      type="button"
+                      class="btn btn-xs"
+                      (click)="openSubscription(branch, 'renew')"
+                    >
+                      Renew
+                    </button>
+                  }
+                  @if (canExtendTrial(branch)) {
+                    <button
+                      type="button"
+                      class="btn btn-xs"
+                      (click)="openSubscription(branch, 'extend')"
+                    >
+                      Extend trial
+                    </button>
+                  }
+                }
+                @if (canCancel && canCancelPlan(branch)) {
+                  <button
+                    type="button"
+                    class="btn btn-xs danger"
+                    (click)="openSubscription(branch, 'cancel')"
+                  >
+                    Cancel plan
+                  </button>
+                }
+                <span class="spacer"></span>
+                @if (canEdit) {
+                  <button type="button" class="btn btn-xs" (click)="branchEditor.set({ branch })">
+                    Edit
+                  </button>
+                }
+                @if (canManage) {
+                  @if (branch.status === 'SUSPENDED') {
+                    <button
+                      type="button"
+                      class="btn btn-xs"
+                      (click)="askBranch(branch, 'activate')"
+                    >
+                      Reactivate
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      class="btn btn-xs danger"
+                      (click)="askBranch(branch, 'suspend')"
+                    >
+                      Suspend
+                    </button>
+                  }
+                }
+              </footer>
+            </article>
+          } @empty {
+            <p class="empty">No branches yet.</p>
+          }
+        }
+
+        <!-- ============ PAYMENTS ============ -->
+        @case ('payments') {
+          <div class="toolbar">
+            <select
+              class="select select-sm"
+              aria-label="Filter payments by status"
+              [value]="paymentFilter()"
+              (change)="setPaymentFilter($any($event.target).value)"
+            >
+              <option value="">All payments</option>
+              @for (status of paymentStatuses; track status) {
+                <option [value]="status">{{ paymentStatusLabels[status] }}</option>
+              }
+            </select>
+          </div>
+          @if (paymentsError()) {
+            <div class="empty error">
+              {{ paymentsError() }}
+              <button type="button" class="btn btn-xs" (click)="loadPayments(1)">Try again</button>
+            </div>
+          } @else if (payments(); as list) {
+            <div class="table-wrap" [class.is-loading]="paymentsLoading()">
+              <table class="table compact">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Branch</th>
+                    <th>Plan</th>
+                    <th>Method</th>
+                    <th class="text-right">Amount</th>
+                    <th>Status</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (payment of list; track payment.id) {
+                    <tr>
+                      <td>{{ formatDate(payment.paidAt ?? payment.createdAt) }}</td>
+                      <td>{{ payment.branch?.name ?? '—' }}</td>
+                      <td>{{ paymentPlan(payment) }}</td>
+                      <td>
+                        {{ methodLabel(payment.method) }}
+                        @if (payment.referenceNo) {
+                          <span class="cell-sub mono">{{ payment.referenceNo }}</span>
+                        }
+                      </td>
+                      <td class="text-right">
+                        {{ formatMoney(payment.amount, payment.currency || 'INR') }}
+                        @if (payment.invoiceNumber) {
+                          <span class="cell-sub mono">{{ payment.invoiceNumber }}</span>
+                        }
+                      </td>
+                      <td>
+                        <span [class]="'badge no-dot ' + paymentBadge(payment.status)">{{
+                          paymentLabel(payment.status)
+                        }}</span>
+                      </td>
+                      <td class="text-right">
+                        <a
+                          class="btn btn-xs"
+                          routerLink="/super-admin/billing"
+                          [queryParams]="{ tab: 'payments', payment: payment.id }"
+                          >{{ payment.status === 'PENDING' ? 'Review' : 'Open' }}</a
+                        >
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="7">
+                        <div class="empty">
+                          No payments{{ paymentFilter() ? ' with this status' : ' yet' }}.
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            @if (paymentsMeta(); as m) {
+              @if (m.totalPages > 1) {
+                <footer class="table-foot">
+                  <span>{{ m.totalRecords }} payments</span>
+                  <div class="pager">
+                    <button
+                      type="button"
+                      class="btn btn-xs"
+                      [disabled]="!m.hasPreviousPage || paymentsLoading()"
+                      (click)="loadPayments(m.page - 1)"
+                    >
+                      Previous
+                    </button>
+                    <span>Page {{ m.page }} of {{ m.totalPages }}</span>
+                    <button
+                      type="button"
+                      class="btn btn-xs"
+                      [disabled]="!m.hasNextPage || paymentsLoading()"
+                      (click)="loadPayments(m.page + 1)"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </footer>
+              }
+            }
+          } @else {
+            <div class="empty">Loading payments…</div>
+          }
+        }
+
+        <!-- ============ NOTES ============ -->
+        @case ('notes') {
+          @if (canEdit) {
+            <form class="note-form" [formGroup]="noteForm" (ngSubmit)="addNote()" novalidate>
+              <textarea
+                class="input"
+                rows="3"
+                formControlName="body"
+                maxlength="2000"
+                placeholder="Add an internal note. Only platform staff can see it."
+                aria-label="New note"
+              ></textarea>
+              <div class="row-actions">
+                <button
+                  type="submit"
+                  class="btn btn-sm btn-primary"
+                  [disabled]="busy() || !noteForm.getRawValue().body.trim()"
+                >
+                  Add note
+                </button>
+              </div>
+            </form>
+          }
+          @if (notesError()) {
+            <div class="empty error">
+              {{ notesError() }}
+              <button type="button" class="btn btn-xs" (click)="loadNotes(1)">Try again</button>
+            </div>
+          } @else {
+            <ul class="notes">
+              @for (note of notes() ?? []; track note.id) {
+                <li>
+                  <p class="pre">{{ note.body }}</p>
+                  <small class="muted" [attr.title]="formatDateTime(note.createdAt)"
+                    >{{ note.author?.name ?? 'Unknown' }} · {{ timeAgo(note.createdAt) }}</small
+                  >
+                </li>
+              } @empty {
+                @if (!notesLoading()) {
+                  <li class="muted">No notes yet.</li>
+                }
+              }
+            </ul>
+            @if (notesLoading()) {
+              <p class="muted">Loading…</p>
+            } @else if (notesMeta()?.hasNextPage) {
+              <div>
+                <button type="button" class="btn btn-xs" (click)="loadNotes(notesMeta()!.page + 1)">
+                  Show more
+                </button>
+              </div>
+            }
+          }
+        }
+
+        <!-- ============ SESSIONS ============ -->
+        @case ('sessions') {
+          <div class="sessions-head">
+            <p class="muted small">
+              A read-only session lets support see the tenant’s app as the owner for 15 minutes.
+            </p>
+            <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="startSession()">
+              {{ busy() ? 'Starting…' : 'Start read-only session' }}
+            </button>
+          </div>
+          @if (viewAs(); as v) {
+            <div class="confirm-box">
+              <p>Session started. It ends {{ formatDateTime(v.expiresAt) }}.</p>
+              <div class="password-row">
+                <input
+                  class="input mono"
+                  readonly
+                  [value]="v.accessToken"
+                  aria-label="Access token"
+                />
+                <button type="button" class="btn btn-xs" (click)="copy(v.accessToken)">
+                  Copy token
+                </button>
+              </div>
+              <div class="row-actions">
+                <button type="button" class="btn btn-xs" (click)="viewAs.set(null)">Hide</button>
+                <button
+                  type="button"
+                  class="btn btn-xs danger"
+                  [disabled]="ending() === v.sessionId"
+                  (click)="endSession(v.sessionId)"
+                >
+                  End now
+                </button>
+              </div>
+            </div>
+          }
+          @if (sessionsError()) {
+            <div class="empty error">
+              {{ sessionsError() }}
+              <button type="button" class="btn btn-xs" (click)="loadSessions()">Try again</button>
+            </div>
+          } @else if (sessions(); as list) {
+            <ul class="history">
+              @for (s of list; track s.id) {
+                <li>
+                  <div class="session-row">
+                    <span>
+                      <strong>{{ s.staff || 'Staff' }}</strong>
+                      @if (s.active) {
+                        <span class="badge no-dot badge-success">Live</span>
+                      }
+                      <small class="muted">
+                        {{ formatDateTime(s.startedAt) }} ·
+                        {{
+                          s.endedAt
+                            ? 'ended ' + formatDateTime(s.endedAt)
+                            : s.active
+                              ? 'until ' + formatDateTime(s.expiresAt)
+                              : 'expired'
+                        }}
+                      </small>
+                      <small class="muted">{{ s.reason }}</small>
+                    </span>
+                    @if (s.active) {
+                      <button
+                        type="button"
+                        class="btn btn-xs danger"
+                        [disabled]="ending() === s.id"
+                        (click)="endSession(s.id)"
+                      >
+                        End now
+                      </button>
+                    }
+                  </div>
+                </li>
+              } @empty {
+                <li class="muted">No sessions yet.</li>
+              }
+            </ul>
+          } @else {
+            <div class="empty">Loading sessions…</div>
+          }
+        }
+
+        <!-- ============ ACTIVITY ============ -->
+        @case ('activity') {
+          @if (activityError()) {
+            <div class="empty error">
+              {{ activityError() }}
+              <button type="button" class="btn btn-xs" (click)="loadActivity(1)">Try again</button>
+            </div>
+          } @else {
+            <ul class="history">
+              @for (entry of activity() ?? []; track entry.id) {
+                <li>
+                  <span [class]="'dot tone-' + auditTone(entry.action)" aria-hidden="true"></span>
+                  <div>
+                    <p>
+                      <strong>{{ entry.actionLabel }}</strong> · {{ auditTarget(entry) }}
+                    </p>
+                    @if (auditChange(entry); as change) {
+                      <p class="detail">{{ change }}</p>
+                    }
+                    <small class="muted" [attr.title]="formatDateTime(entry.createdAt)"
+                      >{{ auditActor(entry) }} · {{ timeAgo(entry.createdAt) }}</small
+                    >
+                  </div>
+                </li>
+              } @empty {
+                @if (!activityLoading()) {
+                  <li class="muted">No activity yet.</li>
+                }
+              }
+            </ul>
+            @if (activityLoading()) {
+              <p class="muted">Loading…</p>
+            } @else if (activityMeta()?.hasNextPage) {
+              <div>
+                <button
+                  type="button"
+                  class="btn btn-xs"
+                  (click)="loadActivity(activityMeta()!.page + 1)"
+                >
+                  Show more
+                </button>
+              </div>
+            }
+          }
+          <a
+            class="link-btn"
+            routerLink="/super-admin/audit"
+            [queryParams]="{ adminId: d.id, tenant: displayName() }"
+            >Open in the audit log</a
+          >
+        }
+      }
+    </div>
+
+    <footer class="drawer-foot">
+      @if (canManage && tab() === 'overview' && !ownerAction() && !deleteOpen()) {
+        <button
+          type="button"
+          class="btn btn-sm"
+          [disabled]="snapshotLoading()"
+          (click)="viewAsTenant()"
+        >
+          {{ snapshotLoading() ? 'Loading…' : 'View as tenant' }}
+        </button>
+        <button type="button" class="btn btn-sm" [disabled]="exporting()" (click)="exportData()">
+          {{ exporting() ? 'Exporting…' : 'Export data' }}
+        </button>
+        <button type="button" class="btn btn-sm" (click)="askOwner('reset')">Reset password</button>
+        @if (d.status === 'ACTIVE') {
+          <button type="button" class="btn btn-sm danger" (click)="askOwner('suspend')">
+            Suspend tenant
+          </button>
+        } @else {
+          <button type="button" class="btn btn-sm" (click)="askOwner('activate')">
+            Reactivate
+          </button>
+        }
+        <button type="button" class="btn btn-sm danger" (click)="askDelete()">Delete tenant</button>
+      }
+      <span class="spacer"></span>
+      <button type="button" class="btn btn-sm" (click)="closed.emit()">Done</button>
+    </footer>
+  } @else {
+    <div class="drawer-body">
+      @if (loadError()) {
+        <div class="empty error">
+          {{ loadError() }}
+          <button type="button" class="btn btn-xs" (click)="load()">Try again</button>
+        </div>
+      } @else {
+        <div class="empty">Loading tenant…</div>
+      }
+    </div>
+  }
+</aside>
+
+@if (subDialog(); as dialog) {
+  <app-subscription-dialog
+    [branch]="dialog.branch"
+    [action]="dialog.action"
+    [plans]="plans()"
+    (closed)="subDialog.set(null)"
+    (done)="subscriptionDone($event)"
+  />
+}
+
+@if (branchEditor(); as editor) {
+  @if (detail(); as d) {
+    <app-branch-editor
+      [adminId]="d.id"
+      [branch]="editor.branch"
+      [plans]="plans()"
+      [trialAvailable]="!d.trialUsed"
+      (closed)="branchEditor.set(null)"
+      (done)="branchSaved($event)"
+    />
+  }
+}

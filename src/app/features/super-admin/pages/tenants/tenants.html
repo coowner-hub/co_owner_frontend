@@ -1,0 +1,200 @@
+<section class="page">
+
+  <div class="page-header">
+    <div>
+      <h1>Tenants</h1>
+      <p>Every business on Koowner, its branches and their subscriptions</p>
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn btn-sm" [disabled]="exporting()" (click)="exportCsv()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>
+        {{ exporting() ? 'Exporting…' : 'Export CSV' }}
+      </button>
+      <button type="button" class="btn btn-sm btn-primary" [disabled]="!canCreate" (click)="openCreate()"
+              [attr.title]="canCreate ? null : 'You need edit access to Tenants to add one'">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        Add tenant
+      </button>
+    </div>
+  </div>
+
+  <nav class="tabs" role="tablist" aria-label="Tenant status">
+    @for (item of tabs(); track item.key) {
+      <button type="button" role="tab" class="tab" [class.active]="tab() === item.key"
+              [class.alert]="item.alert && (item.count ?? 0) > 0" [attr.aria-selected]="tab() === item.key"
+              (click)="setTab(item.key)">
+        {{ item.label }}
+        @if (item.count !== null) { <span class="tab-count">{{ item.count }}</span> }
+      </button>
+    }
+  </nav>
+
+  <div class="toolbar">
+    <label class="search">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+      <input type="search" placeholder="Search owner, business, email or phone" maxlength="100"
+             aria-label="Search tenants" [value]="search()" (input)="onSearch($any($event.target).value)" />
+    </label>
+    <select class="select select-sm" aria-label="Filter by industry" [class.filter-on]="industry()"
+            [value]="industry()" (change)="setIndustry($any($event.target).value)">
+      <option value="">All industries</option>
+      @for (option of industries(); track option.code) {
+        <option [value]="option.code">{{ option.name }}</option>
+      }
+    </select>
+    <select class="select select-sm" aria-label="Filter by plan" [class.filter-on]="planCode()"
+            [value]="planCode()" (change)="setPlan($any($event.target).value)">
+      <option value="">All plans</option>
+      @for (option of plans(); track option.code) {
+        <option [value]="option.code">{{ option.name }}</option>
+      }
+    </select>
+    <input class="input input-sm city" type="search" placeholder="City" maxlength="100" aria-label="Filter by city"
+           [class.filter-on]="city().trim()" [value]="city()" (input)="onCity($any($event.target).value)" />
+    <select class="select select-sm" aria-label="Sort" [value]="sort()" (change)="setSort($any($event.target).value)">
+      @for (option of sorts; track option.key) {
+        <option [value]="option.key">{{ option.label }}</option>
+      }
+    </select>
+  </div>
+
+  @if (selectedCount()) {
+    <div class="bulk-bar" role="region" aria-label="Bulk actions">
+      <strong>{{ selectedCount() }} selected</strong>
+      <button type="button" class="link-btn" (click)="clearSelection()">Clear</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn btn-sm" [disabled]="exportingSelected()" (click)="exportSelected()">
+        {{ exportingSelected() ? 'Exporting…' : 'Export CSV' }}
+      </button>
+      @if (canCreate) {
+        <button type="button" class="btn btn-sm" (click)="bulkAction.set('nudge')">Send nudge</button>
+      }
+      @if (canManage) {
+        <button type="button" class="btn btn-sm" [disabled]="!bulkCount('activate')" (click)="bulkAction.set('activate')">
+          Reactivate{{ bulkCount('activate') ? ' (' + bulkCount('activate') + ')' : '' }}
+        </button>
+        <button type="button" class="btn btn-sm danger" [disabled]="!bulkCount('suspend')" (click)="bulkAction.set('suspend')">
+          Suspend{{ bulkCount('suspend') ? ' (' + bulkCount('suspend') + ')' : '' }}
+        </button>
+        <button type="button" class="btn btn-sm danger" (click)="bulkAction.set('delete')">Delete</button>
+      }
+    </div>
+  }
+
+  <article class="card table-card">
+    <div class="table-wrap" [class.is-loading]="loading() && tenants().length">
+      <table class="table">
+        <thead>
+          <tr>
+            <th class="check-col">
+              <input type="checkbox" aria-label="Select all tenants on this page" [checked]="allOnPage()"
+                     [indeterminate]="someOnPage()" [disabled]="!tenants().length" (change)="togglePage()" />
+            </th>
+            <th>Business</th>
+            <th>Industry</th>
+            <th>Plan</th>
+            <th>Subscription</th>
+            <th class="text-right">Branches</th>
+            <th class="text-right">MRR</th>
+            <th>Last active</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loadError()) {
+            <tr><td colspan="8">
+              <div class="empty error">
+                {{ loadError() }}
+                <button type="button" class="btn btn-xs" (click)="load()">Try again</button>
+              </div>
+            </td></tr>
+          } @else if (loading() && !tenants().length) {
+            <tr><td colspan="8"><div class="empty">Loading tenants…</div></td></tr>
+          } @else {
+            @for (tenant of tenants(); track tenant.id) {
+              <tr class="clickable" [class.inactive]="tenant.status !== 'ACTIVE'" [class.selected]="detailId() === tenant.id"
+                  [class.checked]="isSelected(tenant.id)"
+                  tabindex="0" (click)="openDetail(tenant)" (keydown.enter)="openDetail(tenant)">
+                <td class="check-col" (click)="$event.stopPropagation()">
+                  <input type="checkbox" [attr.aria-label]="'Select ' + displayName(tenant)"
+                         [checked]="isSelected(tenant.id)" (change)="toggle(tenant)" (keydown.enter)="$event.stopPropagation()" />
+                </td>
+                <td>
+                  <strong class="cell-title">
+                    {{ displayName(tenant) }}
+                    @if (tenant.status !== 'ACTIVE') { <span class="badge no-dot badge-danger">Suspended</span> }
+                  </strong>
+                  <span class="cell-sub">{{ tenant.name }} · {{ tenant.email }}</span>
+                </td>
+                <td>
+                  {{ industryName(tenant) }}
+                  @if (tenant.city) { <span class="cell-sub">{{ tenant.city }}</span> }
+                </td>
+                <td>{{ planNames(tenant) }}</td>
+                <td>
+                  <span [class]="'badge no-dot ' + stateBadge(tenant.subscriptionState)">{{ stateLabels[tenant.subscriptionState] }}</span>
+                  @if (stateNote(tenant); as note) { <span class="cell-sub">{{ note }}</span> }
+                </td>
+                <td class="text-right">{{ tenant.activeBranchCount }}<span class="muted">/{{ tenant.branchCount }}</span></td>
+                <td class="text-right">{{ formatMoney(tenant.mrr) }}</td>
+                <td class="muted">{{ timeAgo(tenant.lastActiveAt) }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="8">
+                <div class="empty">
+                  @if (hasFilters()) {
+                    No tenants match these filters.
+                    <button type="button" class="btn btn-xs" (click)="clearFilters()">Clear filters</button>
+                  } @else {
+                    No tenants yet.
+                  }
+                </div>
+              </td></tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (meta(); as m) {
+      @if (m.totalRecords > 0) {
+        <footer class="table-foot">
+          <span>{{ m.totalRecords }} tenant{{ m.totalRecords === 1 ? '' : 's' }}</span>
+          @if (m.totalPages > 1) {
+            <div class="pager">
+              <button type="button" class="btn btn-xs" [disabled]="!m.hasPreviousPage || loading()" (click)="goToPage(m.page - 1)">Previous</button>
+              <span>Page {{ m.page }} of {{ m.totalPages }}</span>
+              <button type="button" class="btn btn-xs" [disabled]="!m.hasNextPage || loading()" (click)="goToPage(m.page + 1)">Next</button>
+            </div>
+          }
+        </footer>
+      }
+    }
+  </article>
+
+</section>
+
+@if (detailId(); as id) {
+  <app-tenant-detail [tenantId]="id" [row]="detailRow()" [industries]="industries()" [plans]="plans()"
+                     (closed)="closeDetail()" (changed)="reloadAll()" (notify)="onNotice($event)" />
+}
+
+@if (bulkAction(); as action) {
+  <app-tenant-bulk [action]="action" [rows]="selectedRows()" (closed)="bulkAction.set(null)"
+                   (finished)="onBulkFinished($event)" />
+}
+
+@if (createOpen()) {
+  <app-tenant-create [industries]="industries()" [plans]="plans()" (closed)="closeCreate()"
+                     (created)="onCreated($event)" (openTenant)="openCreated($event)" />
+}
+
+@if (toast()) {
+  <div class="toast" [class.error]="toastError()" role="status">
+    @if (toastError()) {
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5M12 16.5v.5" /><circle cx="12" cy="12" r="9" /></svg>
+    } @else {
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+    }
+    {{ toast() }}
+  </div>
+}

@@ -1,0 +1,203 @@
+<article class="card table-card">
+  <div class="card-header">
+    <div>
+      @if (mode() === 'pending') {
+        <h2 class="card-title">Waiting for verification</h2>
+        <p class="card-subtitle">
+          Cash, UPI, bank and cheque payments to check before the subscription starts
+        </p>
+      } @else {
+        <h2 class="card-title">Payments</h2>
+        <p class="card-subtitle">Every payment across tenants and branches</p>
+      }
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn btn-sm" (click)="load()">Refresh</button>
+      @if (mode() === 'all') {
+        <button type="button" class="btn btn-sm" [disabled]="exporting()" (click)="exportCsv()">
+          {{ exporting() ? 'Exporting…' : 'Export CSV' }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (mode() === 'all') {
+    <div class="toolbar">
+      <label class="search">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.5-3.5" />
+        </svg>
+        <input
+          type="search"
+          placeholder="Reference, invoice, branch, owner or business"
+          [value]="search()"
+          (input)="set('search', $any($event.target).value)"
+          aria-label="Search payments"
+        />
+      </label>
+      <select
+        class="select"
+        aria-label="Status"
+        [class.filter-on]="status()"
+        (change)="set('status', $any($event.target).value)"
+      >
+        <option value="" [selected]="!status()">All statuses</option>
+        @for (s of statuses; track s) {
+          <option [value]="s" [selected]="status() === s">{{ statusLabels[s] }}</option>
+        }
+      </select>
+      <select
+        class="select"
+        aria-label="Method"
+        [class.filter-on]="method()"
+        (change)="set('method', $any($event.target).value)"
+      >
+        <option value="" [selected]="!method()">All methods</option>
+        @for (m of methods; track m) {
+          <option [value]="m" [selected]="method() === m">{{ methodLabels[m] }}</option>
+        }
+      </select>
+      <input
+        class="input"
+        type="date"
+        aria-label="From"
+        [class.filter-on]="from()"
+        [value]="from()"
+        (change)="set('from', $any($event.target).value)"
+      />
+      <input
+        class="input"
+        type="date"
+        aria-label="To"
+        [class.filter-on]="to()"
+        [value]="to()"
+        (change)="set('to', $any($event.target).value)"
+      />
+      @if (hasFilters()) {
+        <button type="button" class="link-btn" (click)="clearFilters()">Clear</button>
+      }
+    </div>
+  }
+
+  <div class="table-wrap" [class.is-loading]="loading() && rows().length">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Created</th>
+          <th>Branch</th>
+          <th>Plan</th>
+          <th>Method</th>
+          <th>Status</th>
+          <th class="text-right">Amount</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loadError()) {
+          <tr>
+            <td colspan="7">
+              <div class="empty error">
+                {{ loadError() }}
+                <button type="button" class="btn btn-xs" (click)="load()">Try again</button>
+              </div>
+            </td>
+          </tr>
+        } @else {
+          @for (row of rows(); track row.id) {
+            <tr class="clickable" (click)="open(row.id)">
+              <td class="muted nowrap">{{ formatDateTime(row.createdAt) }}</td>
+              <td>
+                <span class="cell-title">{{ row.branch?.name ?? '—' }}</span>
+                <span class="cell-sub muted">{{ row.tenant?.name }}</span>
+              </td>
+              <td>
+                {{ row.planName || '—' }}
+                <span class="cell-sub muted">{{ row.billingCycle.toLowerCase() }}</span>
+              </td>
+              <td>
+                {{ methodLabel(row.method) }}
+                @if (row.referenceNo) {
+                  <span class="cell-sub muted mono">{{ row.referenceNo }}</span>
+                }
+              </td>
+              <td>
+                <span [class]="'badge no-dot badge-' + tone(row.status)">{{
+                  statusLabels[row.status] ?? row.status
+                }}</span>
+                @if (row.invoiceNumber) {
+                  <span class="cell-sub muted">{{ row.invoiceNumber }}</span>
+                }
+              </td>
+              <td class="text-right nowrap">
+                {{ formatMoney(row.amount) }}
+                @if (row.refundedAmount !== '0' && +row.refundedAmount > 0) {
+                  <span class="cell-sub negative">−{{ formatMoney(row.refundedAmount) }}</span>
+                }
+              </td>
+              <td class="text-right">
+                <button
+                  type="button"
+                  class="btn btn-xs"
+                  (click)="$event.stopPropagation(); open(row.id)"
+                >
+                  {{ mode() === 'pending' && canEdit ? 'Review' : 'Open' }}
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7">
+                <div class="empty">
+                  {{
+                    loading()
+                      ? 'Loading…'
+                      : mode() === 'pending'
+                        ? 'Nothing waiting for verification.'
+                        : 'No payments match.'
+                  }}
+                </div>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (meta(); as m) {
+    @if (m.totalPages > 1) {
+      <footer class="table-foot">
+        <span class="muted">{{ m.totalRecords }} payments</span>
+        <div class="pager">
+          <button
+            type="button"
+            class="btn btn-xs"
+            [disabled]="!m.hasPreviousPage || loading()"
+            (click)="goToPage(m.page - 1)"
+          >
+            Previous
+          </button>
+          <span>Page {{ m.page }} of {{ m.totalPages }}</span>
+          <button
+            type="button"
+            class="btn btn-xs"
+            [disabled]="!m.hasNextPage || loading()"
+            (click)="goToPage(m.page + 1)"
+          >
+            Next
+          </button>
+        </div>
+      </footer>
+    }
+  }
+</article>
+
+@if (openId(); as id) {
+  <app-payment-detail
+    [paymentId]="id"
+    (closed)="close()"
+    (changed)="load()"
+    (notify)="notify.emit($event)"
+  />
+}

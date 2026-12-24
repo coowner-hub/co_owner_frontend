@@ -1,0 +1,158 @@
+<div class="drawer-backdrop dialog-backdrop" (click)="closed.emit()"></div>
+<div class="confirm sub-dialog" role="dialog" aria-modal="true" [attr.aria-label]="title() + ' for ' + branch().name">
+  <h2>{{ title() }}</h2>
+  <p class="lead">
+    {{ branch().name }}
+    @if (current(); as cur) { · now on {{ cur.plan.name }} until {{ formatDate(cur.endsAt) }} }
+  </p>
+
+  @if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+
+  <div class="stack">
+    @switch (action()) {
+      @case ('change') {
+        <form class="stack" [formGroup]="changeForm" novalidate (ngSubmit)="submit()">
+          <div class="form-row">
+            <label class="field">
+              <span>New plan</span>
+              <select class="select" formControlName="planCode" (change)="onPlanChange()">
+                <option value="" disabled>Choose a plan</option>
+                @for (plan of activePlans(); track plan.code) {
+                  <option [value]="plan.code">{{ plan.name }}</option>
+                }
+              </select>
+            </label>
+            <label class="field">
+              <span>Billing</span>
+              <select class="select" formControlName="billingCycle">
+                <option value="MONTHLY">Monthly</option>
+                <option value="YEARLY" [disabled]="selectedPlan()?.yearlyPrice === null">Yearly</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span>When</span>
+            <select class="select" formControlName="applyAt">
+              <option value="">{{ quote() ? 'Default: ' + (quote()!.defaultApplyAt === 'NOW' ? 'now' : 'at the end of this period') : 'Default for this change' }}</option>
+              <option value="NOW">Now</option>
+              <option value="PERIOD_END">At the end of this period</option>
+            </select>
+          </label>
+        </form>
+
+        @if (quoteLoading()) {
+          <p class="muted small">Working out the price…</p>
+        } @else if (quoteError()) {
+          <p class="notice warning">{{ quoteError() }}</p>
+        } @else if (quote(); as q) {
+          <dl class="quote">
+            <div><dt>Change</dt><dd>{{ changeLabels[q.changeType] }}{{ q.applyAt === 'PERIOD_END' ? ', at period end' : ', now' }}</dd></div>
+            <div><dt>Price</dt><dd>{{ formatMoney(q.price) }}</dd></div>
+            @if (toAmount(q.prorationCredit) > 0) {
+              <div><dt>Credit for unused time</dt><dd class="positive">−{{ formatMoney(q.prorationCredit) }}</dd></div>
+            }
+            @if (q.tax && toAmount(q.tax.amount) > 0) {
+              <div><dt>GST ({{ q.tax.rate }}%)</dt><dd>{{ formatMoney(q.tax.amount) }}</dd></div>
+            }
+            <div class="total"><dt>Due now</dt><dd>{{ formatMoney(q.applyAt === 'NOW' ? q.totalDue : 0) }}</dd></div>
+            <div><dt>New period</dt><dd>{{ formatDate(q.startsAt) }} – {{ formatDate(q.endsAt) }}</dd></div>
+          </dl>
+          @if (q.note) { <p class="muted small">{{ q.note }}</p> }
+        }
+
+        @if (paymentDue()) {
+          <ng-container [formGroup]="paymentForm">
+            <ng-container *ngTemplateOutlet="paymentFields" />
+          </ng-container>
+        }
+      }
+
+      @case ('renew') {
+        @if (renewPlan(); as plan) {
+          <p class="notice">
+            Pays for the next {{ plan.cycle === 'YEARLY' ? 'year' : 'month' }} on <strong>{{ plan.name }}</strong>
+            @if (plan.price > 0) { ({{ formatMoney(plan.price) }} at today's price, plus GST if it's on) }.
+            It starts when the current period ends, or where it lapsed if the branch is past due.
+          </p>
+        }
+        <ng-container [formGroup]="paymentForm">
+          <ng-container *ngTemplateOutlet="paymentFields" />
+        </ng-container>
+      }
+
+      @case ('extend') {
+        <form class="stack" [formGroup]="extendForm" novalidate (ngSubmit)="submit()">
+          <label class="field">
+            <span>Extra days</span>
+            <input class="input" type="number" min="1" max="60" formControlName="days" />
+            @if (invalid('extend', 'days')) { <small class="error">Enter 1 to 60 days.</small> }
+            @else if (fieldErrors()['days']) { <small class="error">{{ fieldErrors()['days'] }}</small> }
+            <small class="muted">A trial can last at most 60 days in total. An expired trial reopens only if the branch has no other plan.</small>
+          </label>
+          <label class="field">
+            <span>Reason</span>
+            <textarea class="input" rows="3" formControlName="reason" maxlength="500"></textarea>
+            @if (invalid('extend', 'reason')) { <small class="error">Give a reason of at least 5 characters.</small> }
+          </label>
+        </form>
+      }
+
+      @case ('cancel') {
+        <form class="stack" [formGroup]="cancelForm" novalidate (ngSubmit)="submit()">
+          <label class="field">
+            <span>When</span>
+            <select class="select" formControlName="when">
+              <option value="PERIOD_END">At the end of the period (keeps access until then)</option>
+              <option value="NOW">Now</option>
+            </select>
+          </label>
+          @if (cancelForm.controls.when.value === 'NOW') {
+            <p class="notice danger">
+              Ends the current period, any prepaid renewal, grace days and pending payment straight away,
+              and makes the branch inactive. Nothing is refunded.
+            </p>
+          }
+          <label class="field">
+            <span>Reason</span>
+            <textarea class="input" rows="3" formControlName="reason" maxlength="500"></textarea>
+            @if (invalid('cancel', 'reason')) { <small class="error">Give a reason of at least 5 characters.</small> }
+          </label>
+        </form>
+      }
+    }
+  </div>
+
+  <div class="confirm-actions">
+    <button type="button" class="btn btn-sm" (click)="closed.emit()">Close</button>
+    <button type="button" class="btn btn-sm" [class.btn-primary]="action() !== 'cancel'" [class.btn-danger]="action() === 'cancel'"
+            [disabled]="busy() || (action() === 'change' && (quoteLoading() || !quote()))" (click)="submit()">
+      {{ busy() ? 'Saving…' : action() === 'cancel' ? 'Cancel subscription' : title() }}
+    </button>
+  </div>
+</div>
+
+<ng-template #paymentFields>
+  <div class="stack" [formGroup]="paymentForm">
+    <div class="form-row">
+      <label class="field">
+        <span>Payment</span>
+        <select class="select" formControlName="paymentStatus">
+          <option value="SUCCESS">Already received</option>
+          <option value="PENDING">Not yet: verify it later</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Method</span>
+        <select class="select" formControlName="paymentMethod">
+          @for (method of methods; track method) {
+            <option [value]="method">{{ methodLabels[method] }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    <label class="field">
+      <span>Reference (optional)</span>
+      <input class="input" formControlName="referenceNo" maxlength="150" placeholder="UPI or bank reference" autocomplete="off" />
+    </label>
+  </div>
+</ng-template>

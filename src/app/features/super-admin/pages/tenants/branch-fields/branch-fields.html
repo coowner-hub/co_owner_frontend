@@ -1,0 +1,66 @@
+<div class="stack" [formGroup]="form()">
+  <div class="form-row">
+    <label class="field">
+      <span>Branch name</span>
+      <input class="input" formControlName="branchName" placeholder="Main branch" autocomplete="off" />
+      @if (invalid('branchName')) { <small class="error">Enter 2 to 100 characters.</small> }
+      @else if (errors()['branchName']) { <small class="error">{{ errors()['branchName'] }}</small> }
+    </label>
+    <label class="field">
+      <span>Branch code</span>
+      <input class="input mono" formControlName="branchCode" placeholder="MAIN" autocomplete="off"
+             [readonly]="lockCode()" />
+      @if (invalid('branchCode')) { <small class="error">2 to 20 letters, numbers, - or _.</small> }
+      @else if (errors()['branchCode']) { <small class="error">{{ errors()['branchCode'] }}</small> }
+    </label>
+  </div>
+
+  <label class="field">
+    <span>Address{{ requireAddress() ? '' : ' (optional)' }}</span>
+    <input class="input" formControlName="addressLine" autocomplete="off" />
+    @if (invalid('addressLine')) { <small class="error">Enter 3 to 255 characters.</small> }
+    @else if (errors()['addressLine']) { <small class="error">{{ errors()['addressLine'] }}</small> }
+  </label>
+
+  <div class="form-row">
+    <label class="field">
+      <span>Area (optional)</span>
+      <input class="input" formControlName="area" autocomplete="off" />
+    </label>
+    <label class="field">
+      <span>City{{ requireAddress() ? '' : ' (optional)' }}</span>
+      <input class="input" formControlName="city" autocomplete="off" />
+      @if (invalid('city')) { <small class="error">Enter a city.</small> }
+      @else if (errors()['city']) { <small class="error">{{ errors()['city'] }}</small> }
+    </label>
+  </div>
+
+  <div class="form-row">
+    <label class="field">
+      <span>State{{ requireAddress() ? '' : ' (optional)' }}</span>
+      <input class="input" formControlName="state" autocomplete="off" />
+      @if (invalid('state')) { <small class="error">Enter a state.</small> }
+      @else if (errors()['state']) { <small class="error">{{ errors()['state'] }}</small> }
+    </label>
+    <label class="field">
+      <span>Pincode{{ requireAddress() ? '' : ' (optional)' }}</span>
+      <input class="input" formControlName="pincode" inputmode="numeric" autocomplete="off" />
+      @if (invalid('pincode')) { <small class="error">Enter 4 to 10 characters.</small> }
+      @else if (errors()['pincode']) { <small class="error">{{ errors()['pincode'] }}</small> }
+    </label>
+  </div>
+
+  <div class="form-row">
+    <label class="field">
+      <span>Branch phone (optional)</span>
+      <input class="input" formControlName="branchPhone" inputmode="tel" autocomplete="off" />
+      @if (invalid('branchPhone')) { <small class="error">Enter 10 to 15 digits.</small> }
+      @else if (errors()['branchPhone']) { <small class="error">{{ errors()['branchPhone'] }}</small> }
+    </label>
+    <label class="field">
+      <span>Branch GSTIN (optional)</span>
+      <input class="input mono" formControlName="branchGstin" maxlength="15" autocomplete="off" />
+      @if (errors()['branchGstin']) { <small class="error">{{ errors()['branchGstin'] }}</small> }
+    </label>
+  </div>
+</div>

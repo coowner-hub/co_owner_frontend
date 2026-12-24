@@ -1,0 +1,371 @@
+/* ---------- KPIs ---------- */
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.kpi {
+  padding: 16px 18px;
+}
+
+.kpi-featured {
+  /* The headline figure gets a thin orange edge, nothing more. */
+  border-top: 3px solid var(--color-highlight);
+}
+
+.kpi-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.kpi-label {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.kpi-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--color-highlight-soft);
+  color: var(--color-highlight);
+}
+
+.kpi-icon.danger {
+  background: var(--color-danger-light, rgba(220, 38, 38, 0.1));
+  color: var(--color-danger);
+}
+
+.kpi-value {
+  display: block;
+  margin: 6px 0 4px;
+  font-size: var(--fs-kpi);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: var(--color-text-primary);
+}
+
+.kpi-note {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+/* ---------- Grids ---------- */
+
+.grid {
+  display: grid;
+  gap: 16px;
+}
+
+.grid-wide {
+  grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr);
+}
+
+.grid-half {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* ---------- MRR line chart ---------- */
+
+.line-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.grid-line {
+  stroke: var(--color-border);
+  stroke-dasharray: 3 4;
+}
+
+.grid-label {
+  font-size: var(--fs-xs);
+  fill: var(--color-text-muted);
+}
+
+.line {
+  fill: none;
+  stroke: var(--color-highlight);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.point {
+  fill: var(--color-surface);
+  stroke: var(--color-highlight);
+  stroke-width: 2.5;
+}
+
+.point-last {
+  fill: var(--color-highlight);
+  stroke: var(--color-surface);
+  stroke-width: 3;
+}
+
+.point-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-anchor: middle;
+  fill: var(--color-text-secondary);
+}
+
+.point-label-last {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  fill: var(--color-highlight);
+}
+
+.chart-axis {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+  text-align: center;
+}
+
+.chart-axis > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.axis-month {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.change {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(22, 163, 74, 0.1);
+  color: var(--color-success);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.change.down {
+  background: rgba(220, 38, 38, 0.1);
+  color: var(--color-danger);
+}
+
+.change.neutral {
+  background: none;
+  color: var(--color-text-muted);
+}
+
+.legend-title {
+  font-weight: 600;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 12px;
+  font-size: var(--fs-sm);
+  color: var(--color-text-secondary);
+}
+
+.chart-legend strong {
+  color: var(--color-text-primary);
+}
+
+.chart-legend strong.positive {
+  color: var(--color-success);
+}
+
+.chart-legend strong.negative {
+  color: var(--color-danger);
+}
+
+/* ---------- Lists ---------- */
+
+.risk-list,
+.industry-list,
+.plan-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.risk-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.risk-list li:first-child {
+  padding-top: 0;
+}
+
+.risk-list li:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.risk-list strong {
+  display: block;
+  font-size: var(--fs-base);
+}
+
+.risk-list small {
+  font-size: var(--fs-xs);
+  color: var(--color-text-secondary);
+}
+
+/* Revenue by industry */
+.industry-list li {
+  display: grid;
+  grid-template-columns: 110px 1fr 44px;
+  align-items: center;
+  gap: 16px;
+  padding: 9px 0;
+  font-size: var(--fs-base);
+}
+
+.industry-list .lead .industry-name {
+  font-weight: 600;
+}
+
+.industry-value {
+  text-align: right;
+  font-weight: 600;
+}
+
+.progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-surface-secondary);
+  overflow: hidden;
+}
+
+[data-theme='dark'] .progress {
+  background: var(--color-border);
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-navy-deep);
+}
+
+[data-theme='dark'] .progress span {
+  background: #94a3b8;
+}
+
+.industry-list .lead .progress span {
+  background: var(--color-fill);
+}
+
+/* Tenants by plan */
+.plan-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 0;
+  font-size: var(--fs-base);
+}
+
+.plan-count {
+  min-width: 24px;
+  text-align: right;
+  font-weight: 700;
+}
+
+.plan-list .lead {
+  font-weight: 600;
+}
+
+.plan-list .lead .plan-count {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--color-fill-soft);
+  color: var(--color-link);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+
+/* ---------- Tenant links ---------- */
+
+.tenant-name {
+  display: block;
+  font-size: var(--fs-base);
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--color-text-primary);
+}
+
+.tenant-name:hover {
+  color: var(--color-link);
+}
+
+.empty {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 0;
+  color: var(--color-text-secondary);
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1100px) {
+  .grid-wide {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .kpi-grid,
+  .grid-half {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .grid-half {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .industry-list li {
+    grid-template-columns: 70px 1fr 40px;
+    gap: 10px;
+  }
+}
+
+a.kpi {
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s ease;
+}
+
+a.kpi:hover {
+  border-color: var(--color-selected-border);
+}
+
+.card-subtitle {
+  margin: 2px 0 0;
+}

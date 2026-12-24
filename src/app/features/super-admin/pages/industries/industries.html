@@ -1,0 +1,537 @@
+<section class="page">
+
+  <div class="page-header">
+    <div>
+      <h1>Industries &amp; flags</h1>
+      <p>One platform, many industries: terms per industry, and which features each plan and industry gets</p>
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn" [class.filter-on]="showArchived()" [attr.aria-pressed]="showArchived()" (click)="toggleArchived()">
+        {{ showArchived() ? 'Hide archived' : 'Show archived' }}
+      </button>
+      @if (canEdit) {
+        <button type="button" class="btn" (click)="openNewFlag()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          New flag
+        </button>
+        <button type="button" class="btn btn-primary" (click)="openNewIndustry()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          New industry
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="layout">
+    <!-- ============ INDUSTRIES ============ -->
+    <div class="packs">
+      <h2 class="section-title">Industries</h2>
+      @if (industriesError()) {
+        <article class="card"><div class="empty error">
+          {{ industriesError() }}
+          <button type="button" class="btn btn-xs" (click)="loadIndustries()">Try again</button>
+        </div></article>
+      } @else if (industriesLoading() && !industries().length) {
+        <article class="card"><div class="empty">Loading industries…</div></article>
+      } @else {
+        @for (industry of industries(); track industry.id) {
+          <button type="button" class="card pack" [class.paused]="!industry.isActive" (click)="openIndustry(industry)">
+            <span class="pack-head">
+              <strong>{{ industry.name }}</strong>
+              <small class="muted">{{ industry.tenantCount }} tenants</small>
+            </span>
+            <span class="terms">{{ termsLine(industry) }}</span>
+            <span class="chips">
+              @for (module of industry.modules; track module.id) {
+                <span class="chip" [attr.title]="module.key">{{ module.name }}</span>
+              } @empty {
+                <span class="muted none">No features switched on</span>
+              }
+            </span>
+            @if (!industry.isActive) {
+              <span class="paused-label">Archived · not offered to new tenants</span>
+            }
+          </button>
+        } @empty {
+          <article class="card"><div class="empty">No industries yet.</div></article>
+        }
+      }
+    </div>
+
+    <div class="right">
+      <!-- ============ FEATURE MATRIX ============ -->
+      <h2 class="section-title">Feature flags by plan and industry</h2>
+      <article class="card table-card">
+        <div class="table-wrap" [class.is-loading]="matrixLoading() && !!matrix()">
+          @if (matrixError()) {
+            <div class="empty error">
+              {{ matrixError() }}
+              <button type="button" class="btn btn-xs" (click)="loadMatrix()">Try again</button>
+            </div>
+          } @else if (!matrix()) {
+            <div class="empty">Loading feature flags…</div>
+          } @else {
+            <table class="table matrix">
+              <thead>
+                <tr class="groups">
+                  <th></th>
+                  @if (planColumns().length) { <th [attr.colspan]="planColumns().length" class="group">Plan</th> }
+                  @if (industryColumns().length) { <th [attr.colspan]="industryColumns().length" class="group">Industry</th> }
+                </tr>
+                <tr>
+                  <th>Feature</th>
+                  @for (column of planColumns(); track column.id; let first = $first) {
+                    <th class="center" [class.divider]="first" [class.muted]="!column.isActive">{{ column.name }}</th>
+                  }
+                  @for (column of industryColumns(); track column.id; let first = $first) {
+                    <th class="center" [class.divider]="first" [class.muted]="!column.isActive">{{ column.name }}</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (flag of flags(); track flag.id) {
+                  <tr [class.archived-row]="!flag.isActive">
+                    <td>
+                      <button type="button" class="flag-name" (click)="openFlag(flag)">
+                        <strong>{{ flag.name }}</strong>
+                        <small class="mono">{{ flag.key }}</small>
+                      </button>
+                      @if (!flag.isActive) { <small class="muted"> · archived</small> }
+                      @else if (flag.rolloutPercent < 100) { <small class="rollout-pill">{{ flag.rolloutPercent }}%</small> }
+                      @if (flag.overrideCount) { <small class="muted"> · {{ flag.overrideCount }} override{{ flag.overrideCount === 1 ? '' : 's' }}</small> }
+                    </td>
+                    @for (column of planColumns(); track column.id; let first = $first) {
+                      @let c = cell(flag, 'PLAN', column.id);
+                      <td class="center" [class.divider]="first">
+                        <button type="button" class="state" [class.on]="c.enabled" [class.default]="c.source === 'DEFAULT'"
+                                [attr.aria-pressed]="c.enabled" [disabled]="!canEdit || !flag.isActive || !!savingCell()"
+                                [attr.aria-label]="flag.name + ' for ' + column.name + ' plan'"
+                                [attr.title]="c.source === 'DEFAULT' ? 'No rule: follows the flag default' : 'Rule set for this plan'"
+                                (click)="toggleCell(flag, 'PLAN', column)">
+                          {{ savingCell() === cellKey(flag, 'PLAN', column.id) ? '…' : c.enabled ? 'On' : 'Off' }}
+                        </button>
+                      </td>
+                    }
+                    @for (column of industryColumns(); track column.id; let first = $first) {
+                      @let c = cell(flag, 'INDUSTRY', column.id);
+                      <td class="center" [class.divider]="first">
+                        <button type="button" class="state" [class.on]="c.enabled" [class.default]="c.source === 'DEFAULT'"
+                                [attr.aria-pressed]="c.enabled" [disabled]="!canEdit || !flag.isActive || !!savingCell()"
+                                [attr.aria-label]="flag.name + ' for ' + column.name"
+                                [attr.title]="c.source === 'DEFAULT' ? 'No rule: follows the flag default' : 'Rule set for this industry'"
+                                (click)="toggleCell(flag, 'INDUSTRY', column)">
+                          {{ savingCell() === cellKey(flag, 'INDUSTRY', column.id) ? '…' : c.enabled ? 'On' : 'Off' }}
+                        </button>
+                      </td>
+                    }
+                  </tr>
+                } @empty {
+                  <tr><td [attr.colspan]="1 + planColumns().length + industryColumns().length">
+                    <div class="empty">No feature flags yet.</div>
+                  </td></tr>
+                }
+              </tbody>
+            </table>
+          }
+        </div>
+        <p class="matrix-note">
+          A tenant gets a feature only when it's on for both their plan and their industry, and they're inside its rollout.
+          Dashed cells have no rule and follow the flag's default. Click a cell to set a rule; open a flag to reset rules or force it for one tenant.
+        </p>
+      </article>
+
+      <!-- ============ ROLLOUT ============ -->
+      <article class="card rollout">
+        <h2 class="card-title">Rollout</h2>
+        @for (row of rollouts(); track row.flag.id) {
+          <div class="rollout-row">
+            <div class="rollout-head">
+              <span><strong>{{ row.flag.name }}</strong> for eligible tenants</span>
+              <small class="muted">{{ row.flag.rolloutPercent }}% of tenants on an eligible plan and industry</small>
+            </div>
+            <div class="progress"><span [style.width.%]="row.flag.rolloutPercent"></span></div>
+            @if (canEdit) {
+              <div class="rollout-actions">
+                <button type="button" class="btn btn-xs" (click)="openFlag(row.flag)">Details</button>
+                <button type="button" class="btn btn-xs btn-outline-primary" [disabled]="savingRollout() === row.flag.id" (click)="stepUp(row.flag)">
+                  {{ row.next >= 100 ? 'Release to everyone' : 'Increase to ' + row.next + '%' }}
+                </button>
+              </div>
+            }
+          </div>
+        } @empty {
+          <p class="muted empty">No rollouts in progress. Every active flag is at 100% of its audience.</p>
+        }
+      </article>
+
+      <div class="side-grid">
+        <!-- ============ CHECK A BRANCH ============ -->
+        <article class="card evaluate">
+          <h2 class="card-title">Check a branch</h2>
+          <p class="muted small">See which features a branch gets right now, and why.</p>
+          <form class="evaluate-form" (submit)="$event.preventDefault(); evaluate()">
+            <input class="input mono" placeholder="Branch ID" aria-label="Branch ID" maxlength="50"
+                   [value]="branchId()" (input)="branchId.set($any($event.target).value)" />
+            <button type="submit" class="btn btn-sm" [disabled]="!branchId().trim() || evaluating()">
+              {{ evaluating() ? 'Checking…' : 'Check' }}
+            </button>
+          </form>
+          @if (evaluationError()) {
+            <p class="error small">{{ evaluationError() }}</p>
+          }
+          @if (evaluation(); as result) {
+            <p class="small">
+              <strong>{{ result.branch.name }}</strong>
+              · {{ result.tenant.businessName || result.tenant.id }}
+              · {{ result.industry?.name || 'No industry' }}
+            </p>
+            <ul class="eval-list">
+              @for (flag of result.flags; track flag.id) {
+                <li>
+                  <span class="state" [class.on]="flag.enabled">{{ flag.enabled ? 'On' : 'Off' }}</span>
+                  <span>
+                    <strong>{{ flag.name }}</strong>
+                    <small class="muted">{{ reasons[flag.reason] }}{{ flag.overrideReason ? ': ' + flag.overrideReason : '' }}</small>
+                  </span>
+                </li>
+              }
+            </ul>
+          }
+        </article>
+
+        <!-- ============ HISTORY ============ -->
+        <article class="card history-card">
+          <h2 class="card-title">Change history</h2>
+          @if (historyError()) {
+            <div class="empty error">
+              {{ historyError() }}
+              <button type="button" class="btn btn-xs" (click)="loadHistory()">Try again</button>
+            </div>
+          } @else {
+            <ul class="history">
+              @for (entry of history(); track entry.id) {
+                <li>
+                  <span [class]="'dot tone-' + tone(entry.action)" aria-hidden="true"></span>
+                  <div>
+                    <p><strong>{{ entry.actionLabel }}</strong> · {{ historyTarget(entry) }}</p>
+                    @if (historyChange(entry); as detail) { <p class="detail">{{ detail }}</p> }
+                    <small class="muted" [attr.title]="formatDateTime(entry.createdAt)">{{ who(entry) }} · {{ timeAgo(entry.createdAt) }}</small>
+                  </div>
+                </li>
+              } @empty {
+                @if (!historyLoading()) { <li class="muted">No changes yet.</li> }
+              }
+            </ul>
+            @if (historyLoading()) {
+              <p class="muted history-more">Loading…</p>
+            } @else if (historyMeta()?.hasNextPage) {
+              <button type="button" class="btn btn-xs history-more" (click)="loadHistory(historyMeta()!.page + 1)">Show more</button>
+            }
+          }
+        </article>
+      </div>
+    </div>
+  </div>
+
+</section>
+
+<!-- ============ INDUSTRY DRAWER ============ -->
+@if (creatingIndustry() || selectedIndustry()) {
+  @let industry = selectedIndustry();
+  <div class="drawer-backdrop" (click)="closeAll()"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" [attr.aria-label]="industry ? industry.name : 'New industry'">
+    <header class="drawer-head">
+      <div class="drawer-title">
+        <div>
+          <strong>{{ industry ? industry.name : 'New industry' }}</strong>
+          <small>{{ industry ? industry.tenantCount + ' tenants · code ' + industry.code : 'Tenants choose it when they sign up' }}</small>
+        </div>
+      </div>
+      <button type="button" class="icon-close" aria-label="Close" (click)="closeAll()">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </header>
+
+    <form class="drawer-body editor" [formGroup]="industryForm" (ngSubmit)="saveIndustry()" novalidate>
+      <div class="terms-grid two">
+        <label class="field">
+          <span>Name</span>
+          <input class="input" formControlName="name" maxlength="60" placeholder="e.g. Spa" />
+          @if (industryInvalid('name')) { <small class="error">Enter 2 to 60 characters.</small> }
+          @else if (industryErrors()['name']) { <small class="error">{{ industryErrors()['name'] }}</small> }
+        </label>
+        <label class="field">
+          <span>Code</span>
+          <input class="input mono" formControlName="code" maxlength="40" placeholder="SPA" />
+          @if (industryInvalid('code')) { <small class="error">Letters, numbers, spaces, - and _ only.</small> }
+          @else if (industryErrors()['code']) { <small class="error">{{ industryErrors()['code'] }}</small> }
+          @else if (!industry) { <small class="muted">Sent by the apps as the business type. Can't be changed later.</small> }
+        </label>
+      </div>
+
+      <label class="field">
+        <span>Description</span>
+        <textarea class="input" rows="2" formControlName="description" maxlength="500"></textarea>
+      </label>
+
+      <p class="section-label">Terms used in the app <small>e.g. customer → Patient</small></p>
+      <div class="term-list" formArrayName="terms">
+        @for (group of terms.controls; track group; let i = $index) {
+          <div class="term-row" [formGroupName]="i">
+            <input class="input mono" formControlName="key" placeholder="term" maxlength="40" [attr.aria-label]="'Term ' + (i + 1)" />
+            <span class="muted" aria-hidden="true">→</span>
+            <input class="input" formControlName="value" placeholder="Word shown" maxlength="60" [attr.aria-label]="'Word for term ' + (i + 1)" />
+            @if (canEdit) {
+              <button type="button" class="icon-close" aria-label="Remove term" (click)="removeTerm(i)">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+            }
+          </div>
+        }
+        @if (canEdit) {
+          <button type="button" class="btn btn-sm add-term" (click)="addTerm()">Add term</button>
+        }
+      </div>
+      @if (industrySubmitted() && (termsIncomplete() || terms.invalid)) {
+        <small class="error">Give each word a term name: letters first, then letters, numbers or _ (no spaces).</small>
+      }
+
+      <label class="field narrow">
+        <span>Display order</span>
+        <input class="input" type="number" min="0" max="10000" formControlName="sortOrder" />
+      </label>
+
+      @if (industry) {
+        <p class="section-label">Features on for this industry</p>
+        <div class="chips">
+          @for (module of industry.modules; track module.id) {
+            <span class="chip">{{ module.name }}</span>
+          } @empty {
+            <span class="muted none">None yet</span>
+          }
+        </div>
+        <small class="muted">Change these in the feature matrix.</small>
+      }
+      <button type="submit" hidden></button>
+    </form>
+
+    <footer class="drawer-foot">
+      @if (industry && canManage) {
+        @if (industry.isActive) {
+          <button type="button" class="btn btn-sm danger" (click)="askArchiveIndustry(industry)">Archive</button>
+        } @else {
+          <button type="button" class="btn btn-sm" [disabled]="working()" (click)="restore('industry', industry.id, industry.name)">Restore</button>
+        }
+      }
+      <button type="button" class="btn btn-sm" (click)="closeAll()">{{ canEdit ? 'Cancel' : 'Close' }}</button>
+      @if (canEdit) {
+        <button type="button" class="btn btn-sm btn-primary" [disabled]="industrySaving()" (click)="saveIndustry()">
+          {{ industrySaving() ? 'Saving…' : industry ? 'Save changes' : 'Create industry' }}
+        </button>
+      }
+    </footer>
+  </aside>
+}
+
+<!-- ============ FLAG DRAWER ============ -->
+@if (creatingFlag() || selectedFlag()) {
+  @let flag = selectedFlag();
+  <div class="drawer-backdrop" (click)="closeAll()"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" [attr.aria-label]="flag ? flag.name : 'New feature flag'">
+    <header class="drawer-head">
+      <div class="drawer-title">
+        <div>
+          <strong>{{ flag ? flag.name : 'New feature flag' }}</strong>
+          <small class="mono">{{ flag ? flag.key + (flag.isActive ? '' : ' · archived') : 'The apps check flags by key' }}</small>
+        </div>
+      </div>
+      <button type="button" class="icon-close" aria-label="Close" (click)="closeAll()">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </header>
+
+    <div class="drawer-body editor">
+      <form class="editor" [formGroup]="flagForm" (ngSubmit)="saveFlag()" novalidate>
+        <div class="terms-grid two">
+          <label class="field">
+            <span>Name</span>
+            <input class="input" formControlName="name" maxlength="80" placeholder="e.g. Online booking" />
+            @if (flagInvalid('name')) { <small class="error">Enter 2 to 80 characters.</small> }
+            @else if (flagErrors()['name']) { <small class="error">{{ flagErrors()['name'] }}</small> }
+          </label>
+          <label class="field">
+            <span>Key</span>
+            <input class="input mono" formControlName="key" maxlength="60" placeholder="ONLINE_BOOKING"
+                   (input)="flagForm.controls.key.setValue($any($event.target).value.toUpperCase(), { emitEvent: false })" />
+            @if (flagInvalid('key')) { <small class="error">Letters, numbers and _ only, 2 to 60.</small> }
+            @else if (flagErrors()['key']) { <small class="error">{{ flagErrors()['key'] }}</small> }
+            @else if (!flag) { <small class="muted">Can't be changed later.</small> }
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Description</span>
+          <textarea class="input" rows="2" formControlName="description" maxlength="500"></textarea>
+        </label>
+
+        <label class="signup-toggle">
+          <input type="checkbox" formControlName="defaultEnabled" />
+          <span>
+            <strong>On by default</strong>
+            <small>Used for every plan and industry without its own rule.</small>
+          </span>
+        </label>
+
+        @if (!flag) {
+          <label class="field narrow">
+            <span>Rollout</span>
+            <div class="input-suffix">
+              <input class="input" type="number" min="0" max="100" formControlName="rolloutPercent" />
+              <span>%</span>
+            </div>
+            @if (flagInvalid('rolloutPercent')) { <small class="error">0 to 100.</small> }
+          </label>
+        }
+
+        @if (canEdit && (!flag || (flag.isActive && flagForm.dirty))) {
+          <button type="submit" class="btn btn-sm btn-primary save-flag" [disabled]="flagSaving()">
+            {{ flagSaving() ? 'Saving…' : flag ? 'Save details' : 'Create flag' }}
+          </button>
+        }
+      </form>
+
+      @if (flag) {
+        <!-- Rollout -->
+        <p class="section-label">Rollout</p>
+        <div class="rollout-edit">
+          <div class="progress"><span [style.width.%]="flag.rolloutPercent"></span></div>
+          @if (canEdit && flag.isActive) {
+            <div class="input-suffix">
+              <input #percent class="input" type="number" min="0" max="100" [value]="flag.rolloutPercent" aria-label="Rollout percent" />
+              <span>%</span>
+            </div>
+            <button type="button" class="btn btn-sm" [disabled]="savingRollout() === flag.id" (click)="saveRollout(flag, +percent.value)">Set</button>
+          } @else {
+            <strong>{{ flag.rolloutPercent }}%</strong>
+          }
+        </div>
+        <small class="muted">Tenants who already have it keep it as the percentage grows.</small>
+
+        <!-- Rules -->
+        <p class="section-label">Rules</p>
+        @if (ruleCells(flag); as rules) {
+          @if (rules.length) {
+            <ul class="rule-list">
+              @for (rule of rules; track rule.scope + rule.column.id) {
+                <li>
+                  <span class="state" [class.on]="rule.enabled">{{ rule.enabled ? 'On' : 'Off' }}</span>
+                  <span>{{ rule.column.name }} <small class="muted">{{ rule.scope === 'PLAN' ? 'plan' : 'industry' }}</small></span>
+                  @if (canEdit && flag.isActive) {
+                    <button type="button" class="link-btn" [disabled]="!!savingCell()" (click)="resetCell(flag, rule.scope, rule.column)">Use default</button>
+                  }
+                </li>
+              }
+            </ul>
+          } @else {
+            <small class="muted">No rules: every plan and industry follows the default ({{ flag.defaultEnabled ? 'on' : 'off' }}).</small>
+          }
+        }
+
+        <!-- Overrides -->
+        <p class="section-label">Tenant overrides <small>Beat every other rule, for all the tenant's branches</small></p>
+        @if (overridesError()) {
+          <small class="error">{{ overridesError() }}</small>
+        } @else if (overridesLoading()) {
+          <small class="muted">Loading…</small>
+        } @else {
+          <ul class="rule-list">
+            @for (override of overrides(); track override.id) {
+              <li>
+                <span class="state" [class.on]="override.enabled">{{ override.enabled ? 'On' : 'Off' }}</span>
+                <span>
+                  {{ tenantLabel(override.tenant) }}
+                  @if (override.reason) { <small class="muted">· {{ override.reason }}</small> }
+                </span>
+                @if (canEdit) {
+                  <button type="button" class="link-btn" [disabled]="overrideBusy()" (click)="removeOverride(override)">Remove</button>
+                }
+              </li>
+            } @empty {
+              <li class="muted">No overrides.</li>
+            }
+          </ul>
+        }
+
+        @if (canEdit && flag.isActive) {
+          <div class="override-form">
+            <div class="tenant-picker">
+              <input class="input" placeholder="Find a tenant by name, email or phone" aria-label="Find a tenant"
+                     [value]="tenantSearch()" (input)="onTenantSearch($any($event.target).value)" />
+              @if (tenantResults().length) {
+                <ul class="menu tenant-results">
+                  @for (tenant of tenantResults(); track tenant.id) {
+                    <li><button type="button" (click)="pickTenant(tenant)">
+                      <strong>{{ tenant.businessName || tenant.name }}</strong>
+                      <small class="muted">{{ tenant.name }} · {{ tenant.email }}</small>
+                    </button></li>
+                  }
+                </ul>
+              }
+            </div>
+            @if (tenantSearchError()) { <small class="error">{{ tenantSearchError() }}</small> }
+            @if (overrideTenant(); as tenant) {
+              <div class="override-options">
+                <select class="select" aria-label="Force on or off" [value]="overrideEnabled() ? 'on' : 'off'"
+                        (change)="overrideEnabled.set($any($event.target).value === 'on')">
+                  <option value="on">Force on</option>
+                  <option value="off">Force off</option>
+                </select>
+                <input class="input" placeholder="Reason (optional)" maxlength="500" aria-label="Reason"
+                       [value]="overrideReason()" (input)="overrideReason.set($any($event.target).value)" />
+                <button type="button" class="btn btn-sm btn-primary" [disabled]="overrideBusy()" (click)="saveOverride()">Save override</button>
+              </div>
+            }
+          </div>
+        }
+      }
+    </div>
+
+    <footer class="drawer-foot">
+      @if (flag && canManage) {
+        @if (flag.isActive) {
+          <button type="button" class="btn btn-sm danger" (click)="askArchiveFlag(flag)">Archive flag</button>
+        } @else {
+          <button type="button" class="btn btn-sm" [disabled]="working()" (click)="restore('flag', flag.id, flag.name)">Restore flag</button>
+        }
+      }
+      <button type="button" class="btn btn-sm" (click)="closeAll()">Done</button>
+    </footer>
+  </aside>
+}
+
+<!-- ============ ARCHIVE CONFIRM ============ -->
+@if (confirm(); as target) {
+  <div class="drawer-backdrop dialog-backdrop" (click)="confirm.set(null)"></div>
+  <div class="confirm" role="alertdialog" aria-modal="true" aria-labelledby="archive-title">
+    <span class="confirm-icon">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v3H4zM6 10v10h12V10M10 14h4" /></svg>
+    </span>
+    <h2 id="archive-title">Archive {{ target.name }}?</h2>
+    <p>{{ target.detail }}</p>
+    <div class="confirm-actions">
+      <button type="button" class="btn" (click)="confirm.set(null)">Cancel</button>
+      <button type="button" class="btn btn-danger" [disabled]="working()" (click)="confirmArchive()">Archive</button>
+    </div>
+  </div>
+}
+
+@if (toast()) {
+  <div class="toast" [class.error]="toastError()" role="status">
+    @if (toastError()) {
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5M12 16.5v.5" /><circle cx="12" cy="12" r="9" /></svg>
+    } @else {
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+    }
+    {{ toast() }}
+  </div>
+}

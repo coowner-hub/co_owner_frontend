@@ -1,0 +1,50 @@
+.sub-dialog {
+  width: min(500px, calc(100% - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.lead {
+  margin-bottom: 14px;
+}
+
+.small {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.quote {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-base);
+}
+
+.quote div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.quote dt {
+  color: var(--color-text-secondary);
+}
+
+.quote dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.quote .total {
+  padding-top: 6px;
+  border-top: 1px solid var(--color-border);
+  font-size: var(--fs-md);
+}
+
+.confirm-actions {
+  margin-top: 18px;
+}

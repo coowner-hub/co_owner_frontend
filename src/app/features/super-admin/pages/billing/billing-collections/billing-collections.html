@@ -1,0 +1,236 @@
+@if (summaryError()) {
+  <p class="notice danger">
+    {{ summaryError() }}
+    <button type="button" class="btn btn-xs" (click)="loadSummary()">Try again</button>
+  </p>
+}
+
+@let s = summary();
+<div class="kpi-grid">
+  <article class="card kpi kpi-featured">
+    <span class="kpi-label">Collected this month</span>
+    <span class="kpi-value">{{ s ? formatMoney(s.collected) : '…' }}</span>
+    <span class="kpi-note">
+      {{
+        s
+          ? s.collectedCount +
+            ' payment' +
+            (s.collectedCount === 1 ? '' : 's') +
+            ' · ' +
+            formatMoney(s.tax) +
+            ' tax'
+          : ' '
+      }}
+    </span>
+  </article>
+  <article class="card kpi">
+    <span class="kpi-label">Net after refunds</span>
+    <span class="kpi-value">{{ s ? formatMoney(s.net) : '…' }}</span>
+    <span class="kpi-note">{{ s ? formatMoney(s.refunded) + ' refunded' : ' ' }}</span>
+  </article>
+  <article class="card kpi">
+    <span class="kpi-label">MRR</span>
+    <span class="kpi-value">{{ s ? formatMoney(s.mrr) : '…' }}</span>
+    <span class="kpi-note">{{
+      s ? 'ARR ' + formatMoney(s.arr) + ' · ' + s.payingBranches + ' paying' : ' '
+    }}</span>
+  </article>
+  <button type="button" class="card kpi" (click)="openTab.emit('verify')">
+    <span class="kpi-label">Waiting for verification</span>
+    <span class="kpi-value" [class.negative]="(s?.pendingCount ?? 0) > 0">{{
+      s ? s.pendingCount : '…'
+    }}</span>
+    <span class="kpi-note">
+      @if (s) {
+        {{ formatMoney(s.pendingAmount) }} · <span class="card-link">Review →</span>
+      }
+    </span>
+  </button>
+</div>
+
+<article class="card table-card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Branches to collect from</h2>
+      <p class="card-subtitle">Send a reminder, or open the tenant to renew the branch.</p>
+    </div>
+  </div>
+
+  <nav class="seg state-seg" role="tablist" aria-label="Collection state">
+    @for (st of states; track st) {
+      <button
+        type="button"
+        role="tab"
+        [class.on]="state() === st"
+        [attr.aria-selected]="state() === st"
+        (click)="setState(st)"
+      >
+        {{ stateLabels[st] }}
+        <span class="seg-count" [class.alert]="st === 'PAST_DUE' && (count(st) ?? 0) > 0">{{
+          count(st) ?? '–'
+        }}</span>
+      </button>
+    }
+  </nav>
+
+  <div class="toolbar">
+    <label class="search">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <path d="M20 20l-3.5-3.5" />
+      </svg>
+      <input
+        type="search"
+        placeholder="Search branch or tenant"
+        [value]="search()"
+        (input)="setSearch($any($event.target).value)"
+        aria-label="Search branches"
+      />
+    </label>
+    <select
+      class="select"
+      aria-label="Within"
+      [class.filter-on]="days()"
+      (change)="setDays($any($event.target).value)"
+    >
+      <option value="" [selected]="!days()">Default window</option>
+      @for (d of [3, 7, 14, 30, 90]; track d) {
+        <option [value]="d" [selected]="days() === d">Within {{ d }} days</option>
+      }
+    </select>
+    @if (canRemind) {
+      <select
+        class="select"
+        aria-label="Remind via"
+        (change)="channel.set($any($event.target).value)"
+      >
+        <option value="BOTH" [selected]="channel() === 'BOTH'">Remind by e-mail + WhatsApp</option>
+        <option value="EMAIL" [selected]="channel() === 'EMAIL'">Remind by e-mail</option>
+        <option value="WHATSAPP" [selected]="channel() === 'WHATSAPP'">Remind by WhatsApp</option>
+      </select>
+    }
+  </div>
+
+  <div class="table-wrap" [class.is-loading]="loading() && rows().length">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Branch</th>
+          <th>Plan</th>
+          <th>{{ state() === 'PAST_DUE' ? 'Grace ends' : 'Ends' }}</th>
+          <th class="text-right">Renewal</th>
+          <th>Last reminder</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loadError()) {
+          <tr>
+            <td colspan="6">
+              <div class="empty error">
+                {{ loadError() }}
+                <button type="button" class="btn btn-xs" (click)="load()">Try again</button>
+              </div>
+            </td>
+          </tr>
+        } @else {
+          @for (row of rows(); track $index) {
+            <tr>
+              <td>
+                <span class="cell-title">{{ row.branch?.name ?? '—' }}</span>
+                @if (row.tenant?.id) {
+                  <a
+                    class="cell-sub"
+                    routerLink="/super-admin/tenants"
+                    [queryParams]="{ tenant: row.tenant!.id }"
+                  >
+                    {{ row.tenant!.name }}
+                  </a>
+                } @else {
+                  <span class="cell-sub muted">{{ row.tenant?.name }}</span>
+                }
+              </td>
+              <td>
+                {{ row.planName || '—' }}
+                <span class="cell-sub muted">{{ row.billingCycle | lowercase }}</span>
+              </td>
+              <td class="nowrap">
+                {{
+                  formatDate(state() === 'PAST_DUE' ? (row.graceEndsAt ?? row.endsAt) : row.endsAt)
+                }}
+                <span class="cell-sub" [class.negative]="(row.daysLeft ?? 1) < 0">{{
+                  daysText(row)
+                }}</span>
+              </td>
+              <td class="text-right nowrap">
+                @if (row.renewal; as r) {
+                  {{ formatMoney(r.total) }}
+                  <span class="cell-sub muted"
+                    >{{ r.planName }} · incl. {{ formatMoney(r.tax) }} tax</span
+                  >
+                } @else {
+                  —
+                }
+              </td>
+              <td class="muted nowrap">{{ formatDateTime(row.lastReminderAt, 'Never') }}</td>
+              <td class="nowrap text-right">
+                @if (canRemind && row.branch?.id) {
+                  <button
+                    type="button"
+                    class="btn btn-xs"
+                    [disabled]="reminding() === row.branch!.id"
+                    (click)="remind(row)"
+                  >
+                    {{ reminding() === row.branch!.id ? 'Sending…' : 'Remind' }}
+                  </button>
+                }
+                @if (row.tenant?.id) {
+                  <a
+                    class="btn btn-xs"
+                    routerLink="/super-admin/tenants"
+                    [queryParams]="{ tenant: row.tenant!.id }"
+                  >
+                    Renew
+                  </a>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6">
+                <div class="empty">{{ loading() ? 'Loading…' : 'Nothing to collect here.' }}</div>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (meta(); as m) {
+    @if (m.totalPages > 1) {
+      <footer class="table-foot">
+        <span class="muted">{{ m.totalRecords }} branches</span>
+        <div class="pager">
+          <button
+            type="button"
+            class="btn btn-xs"
+            [disabled]="!m.hasPreviousPage || loading()"
+            (click)="goToPage(m.page - 1)"
+          >
+            Previous
+          </button>
+          <span>Page {{ m.page }} of {{ m.totalPages }}</span>
+          <button
+            type="button"
+            class="btn btn-xs"
+            [disabled]="!m.hasNextPage || loading()"
+            (click)="goToPage(m.page + 1)"
+          >
+            Next
+          </button>
+        </div>
+      </footer>
+    }
+  }
+</article>

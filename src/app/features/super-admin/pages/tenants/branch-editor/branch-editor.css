@@ -1,0 +1,13 @@
+.branch-dialog {
+  width: min(560px, calc(100% - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.section-label {
+  margin-bottom: -4px;
+}
+
+.confirm-actions {
+  margin-top: 18px;
+}

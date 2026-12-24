@@ -1,0 +1,190 @@
+<section class="page">
+
+  <div class="page-header">
+    <div>
+      <h1>Audit log</h1>
+      <p>Every admin action, who did it and what changed. Cannot be edited.</p>
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn" [disabled]="exporting()" (click)="exportCsv()"
+              title="Exports every entry matching the filters (up to 10,000)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
+        {{ exporting() ? 'Exporting…' : 'Export CSV' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="toolbar">
+    <label class="search">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+      <input type="search" placeholder="Search target, detail or exact ID" maxlength="200" aria-label="Search the audit log"
+             [value]="search()" (input)="set('search', $any($event.target).value)" />
+    </label>
+
+    <select class="filter" [class.on]="!!actorId()" aria-label="Staff" (change)="set('staff', $any($event.target).value)">
+      <option value="" [selected]="!actorId()">Staff</option>
+      @for (option of filterOptions().staff; track option.id) {
+        <option [value]="option.id" [selected]="actorId() === option.id">
+          {{ option.name }}{{ option.platformRole ? ' (' + roleLabel(option.platformRole) + ')' : '' }}
+        </option>
+      }
+    </select>
+    <select class="filter" [class.on]="!!action()" aria-label="Action" (change)="set('action', $any($event.target).value)">
+      <option value="" [selected]="!action()">Action</option>
+      @for (option of filterOptions().actions; track option.value) {
+        <option [value]="option.value" [selected]="action() === option.value">{{ option.label }}</option>
+      }
+      @if (action() && !filterOptions().actions.length) {
+        <!-- Linked in before the options loaded: keep the filter visible. -->
+        <option [value]="action()" selected>{{ action() }}</option>
+      }
+    </select>
+    <select class="filter" aria-label="Date range" (change)="set('range', $any($event.target).value)">
+      @for (range of ranges; track range.days) {
+        <option [value]="range.days" [selected]="rangeDays() === range.days">{{ range.label }}</option>
+      }
+    </select>
+    @if (adminId()) {
+      <span class="tag tag-removable">
+        Tenant: {{ tenantLabel() || adminId() }}
+        <button type="button" aria-label="Remove tenant filter" (click)="clearTenant()">×</button>
+      </span>
+    }
+  </div>
+
+  @if (hasFilters() && meta(); as m) {
+    <p class="filter-note">
+      {{ m.totalRecords }} matching {{ m.totalRecords === 1 ? 'entry' : 'entries' }}.
+      <button type="button" class="link-btn" (click)="clear()">Clear filters</button>
+    </p>
+  }
+
+  <!-- Log -->
+  <article class="card table-card">
+    <div class="table-wrap" [class.is-loading]="loading() && entries().length">
+      <table class="table">
+        <thead>
+          <tr><th>Time</th><th>Staff</th><th>Action</th><th>Target</th><th>Change</th><th>IP address</th></tr>
+        </thead>
+        <tbody>
+          @if (loadError()) {
+            <tr><td colspan="6">
+              <div class="empty error">
+                {{ loadError() }}
+                <button type="button" class="btn btn-xs" (click)="load()">Try again</button>
+              </div>
+            </td></tr>
+          } @else if (loading() && !entries().length) {
+            <tr><td colspan="6"><div class="empty">Loading the audit log…</div></td></tr>
+          } @else {
+            @for (entry of entries(); track entry.id) {
+              <tr class="clickable" [class.selected]="selected()?.id === entry.id" (click)="open(entry)">
+                <td class="muted">{{ formatDateTime(entry.createdAt) }}</td>
+                <td>{{ who(entry) }}</td>
+                <td><span [class]="'tag tone-' + tone(entry.action)">{{ entry.actionLabel }}</span></td>
+                <td><strong>{{ target(entry) }}</strong></td>
+                <td class="change">{{ change(entry) }}</td>
+                <td class="muted ip">{{ maskIp(entry.ipAddress) }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6">
+                <div class="empty">
+                  @if (hasFilters()) {
+                    No entries match these filters.
+                    <button type="button" class="btn btn-xs" (click)="clear()">Clear filters</button>
+                  } @else {
+                    No entries in this period.
+                  }
+                </div>
+              </td></tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (meta(); as m) {
+      @if (m.totalPages > 1) {
+        <footer class="table-foot">
+          <span class="muted">{{ rangeLabel() }}</span>
+          <div class="pager">
+            <button type="button" class="btn btn-xs" [disabled]="!m.hasPreviousPage || loading()" (click)="goToPage(m.page - 1)">Previous</button>
+            <span>Page {{ m.page }} of {{ m.totalPages }}</span>
+            <button type="button" class="btn btn-xs" [disabled]="!m.hasNextPage || loading()" (click)="goToPage(m.page + 1)">Next</button>
+          </div>
+        </footer>
+      }
+    }
+  </article>
+
+</section>
+
+<!-- Entry detail -->
+@if (selected(); as entry) {
+  <div class="drawer-backdrop" (click)="close()"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" [attr.aria-label]="entry.actionLabel">
+    <header class="drawer-head">
+      <div class="drawer-title">
+        <div>
+          <strong>{{ entry.actionLabel }}</strong>
+          <small>{{ formatDateTime(entry.createdAt) }}</small>
+        </div>
+      </div>
+      <button type="button" class="icon-close" aria-label="Close" (click)="close()">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </header>
+
+    <div class="drawer-body">
+      <dl class="facts">
+        <div><dt>By</dt><dd>{{ entry.actor ? entry.actor.name + ' · ' + entry.actor.email : 'System' }}</dd></div>
+        <div><dt>Target</dt><dd>{{ target(entry) }}</dd></div>
+        <div><dt>Entity</dt><dd class="mono">{{ entry.entity }}{{ entry.entityId ? ' · ' + entry.entityId : '' }}</dd></div>
+        @if (entry.summary) {
+          <div><dt>Summary</dt><dd>{{ entry.summary }}</dd></div>
+        }
+        <div><dt>IP address</dt><dd class="mono">{{ maskIp(entry.ipAddress) }}</dd></div>
+        @if (entry.userAgent) {
+          <div><dt>Device</dt><dd class="muted">{{ entry.userAgent }}</dd></div>
+        }
+      </dl>
+
+      @if (changeList(entry); as changes) {
+        @if (changes.length) {
+          <h3 class="section-label">Changes</h3>
+          <table class="table diff">
+            <thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>
+            <tbody>
+              @for (c of changes; track c.field) {
+                <tr><td><strong>{{ c.field }}</strong></td><td class="muted">{{ c.from }}</td><td>{{ c.to }}</td></tr>
+              }
+            </tbody>
+          </table>
+        }
+      }
+
+      @if (metadataList(entry); as meta) {
+        @if (meta.length) {
+          <h3 class="section-label">Details</h3>
+          <dl class="facts">
+            @for (item of meta; track item.key) {
+              <div><dt>{{ item.key }}</dt><dd class="mono">{{ item.value }}</dd></div>
+            }
+          </dl>
+        }
+      }
+    </div>
+
+    <footer class="drawer-foot">
+      <button type="button" class="btn btn-sm" (click)="close()">Done</button>
+    </footer>
+  </aside>
+}
+
+@if (toast()) {
+  <div class="toast error" role="status">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5M12 16.5v.5" /><circle cx="12" cy="12" r="9" /></svg>
+    {{ toast() }}
+  </div>
+}

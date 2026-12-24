@@ -7,6 +7,7 @@ import { authGuard } from './core/guards/auth.guard';
 import { roleGuard } from './core/guards/role.guard';
 
 import { DashboardPlaceholder } from './layouts/dashboards/dashboard-placeholder';
+import { SuperAdminLayout } from './layouts/super-admin-layout/super-admin-layout';
 
 export const routes: Routes = [
 
@@ -22,13 +23,15 @@ export const routes: Routes = [
   },
 
   {
-    path: 'super-admin/dashboard',
-    component: DashboardPlaceholder,
+    path: 'super-admin',
+    component: SuperAdminLayout,
     canActivate: [authGuard, roleGuard],
     data: {
       role: 'Super Admin',
       roles: ['SUPER_ADMIN']
-    }
+    },
+    loadChildren: () =>
+      import('./features/super-admin/super-admin.routes').then((m) => m.SUPER_ADMIN_ROUTES)
   },
 
   {

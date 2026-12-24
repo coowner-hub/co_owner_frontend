@@ -1,0 +1,145 @@
+<article class="card table-card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Reminders</h2>
+      <p class="card-subtitle">Payment reminders sent automatically or by staff</p>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <select
+      class="select"
+      aria-label="Kind"
+      [class.filter-on]="kind()"
+      (change)="set('kind', $any($event.target).value)"
+    >
+      <option value="" [selected]="!kind()">All kinds</option>
+      @for (k of kinds; track k) {
+        <option [value]="k" [selected]="kind() === k">{{ kindLabels[k] }}</option>
+      }
+    </select>
+    <select
+      class="select"
+      aria-label="Sent by"
+      [class.filter-on]="trigger()"
+      (change)="set('trigger', $any($event.target).value)"
+    >
+      <option value="" [selected]="!trigger()">Automatic and manual</option>
+      <option value="AUTO" [selected]="trigger() === 'AUTO'">Automatic</option>
+      <option value="MANUAL" [selected]="trigger() === 'MANUAL'">Sent by staff</option>
+    </select>
+    <select
+      class="select"
+      aria-label="Status"
+      [class.filter-on]="status()"
+      (change)="set('status', $any($event.target).value)"
+    >
+      <option value="" [selected]="!status()">Sent and failed</option>
+      <option value="SENT" [selected]="status() === 'SENT'">Sent</option>
+      <option value="FAILED" [selected]="status() === 'FAILED'">Failed</option>
+    </select>
+  </div>
+
+  <div class="table-wrap" [class.is-loading]="loading() && rows().length">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>When</th>
+          <th>Branch</th>
+          <th>Kind</th>
+          <th>Channel</th>
+          <th>To</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loadError()) {
+          <tr>
+            <td colspan="6">
+              <div class="empty error">
+                {{ loadError() }}
+                <button type="button" class="btn btn-xs" (click)="load()">Try again</button>
+              </div>
+            </td>
+          </tr>
+        } @else {
+          @for (row of rows(); track row.id) {
+            <tr>
+              <td class="muted nowrap">{{ formatDateTime(row.createdAt) }}</td>
+              <td>
+                <span class="cell-title">{{ row.branch?.name ?? '—' }}</span>
+                @if (row.tenant?.id) {
+                  <a
+                    class="cell-sub"
+                    routerLink="/super-admin/tenants"
+                    [queryParams]="{ tenant: row.tenant!.id }"
+                    >{{ row.tenant!.name }}</a
+                  >
+                }
+              </td>
+              <td>
+                {{ kindLabels[row.kind] ?? row.kind }}
+                <span class="cell-sub muted">
+                  {{
+                    row.trigger === 'MANUAL'
+                      ? 'By ' + (row.sentBy || 'staff')
+                      : row.daysBefore != null
+                        ? row.daysBefore + ' days before'
+                        : 'Automatic'
+                  }}
+                </span>
+              </td>
+              <td>{{ row.channel === 'WHATSAPP' ? 'WhatsApp' : 'E-mail' }}</td>
+              <td class="mono">{{ row.recipient || '—' }}</td>
+              <td>
+                <span
+                  class="badge no-dot"
+                  [class.badge-success]="row.status === 'SENT'"
+                  [class.badge-danger]="row.status === 'FAILED'"
+                >
+                  {{ row.status === 'SENT' ? 'Sent' : 'Failed' }}
+                </span>
+                @if (row.error) {
+                  <span class="cell-sub negative" [attr.title]="row.error">{{ row.error }}</span>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6">
+                <div class="empty">{{ loading() ? 'Loading…' : 'No reminders yet.' }}</div>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (meta(); as m) {
+    @if (m.totalPages > 1) {
+      <footer class="table-foot">
+        <span class="muted">{{ m.totalRecords }} reminders</span>
+        <div class="pager">
+          <button
+            type="button"
+            class="btn btn-xs"
+            [disabled]="!m.hasPreviousPage || loading()"
+            (click)="goToPage(m.page - 1)"
+          >
+            Previous
+          </button>
+          <span>Page {{ m.page }} of {{ m.totalPages }}</span>
+          <button
+            type="button"
+            class="btn btn-xs"
+            [disabled]="!m.hasNextPage || loading()"
+            (click)="goToPage(m.page + 1)"
+          >
+            Next
+          </button>
+        </div>
+      </footer>
+    }
+  }
+</article>

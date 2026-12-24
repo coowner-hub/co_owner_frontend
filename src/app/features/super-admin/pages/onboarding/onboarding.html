@@ -1,0 +1,281 @@
+<section class="page">
+
+  <div class="page-header">
+    <div>
+      <h1>Onboarding pipeline</h1>
+      <p>Where every new tenant is, and who is stuck</p>
+    </div>
+
+    @if (canView) {
+      <div class="page-actions">
+        <select class="select select-sm" aria-label="Sign-up period" (change)="setRange($any($event.target).value)">
+          @for (r of ranges; track r) {
+            <option [value]="r" [selected]="range() === r">{{ rangeLabels[r] }}</option>
+          }
+        </select>
+        @if (canNudge) {
+          <a routerLink="/super-admin/tenants" [queryParams]="{ new: 1 }" class="btn btn-dark btn-sm">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            Add tenant
+          </a>
+        }
+      </div>
+    }
+  </div>
+
+  @if (!canView) {
+    <p class="notice">You don’t have access to tenants.</p>
+  } @else {
+
+  @if (summaryError()) {
+    <p class="notice danger">
+      {{ summaryError() }}
+      <button type="button" class="btn btn-xs" (click)="loadSummary()">Try again</button>
+    </p>
+  }
+
+  <!-- ============ KPIs ============ -->
+  @let k = kpis();
+  <div class="kpis">
+    <article class="card kpi">
+      <span>Signed up</span>
+      <strong>{{ k.signedUp ?? '—' }}</strong>
+      <small class="muted">{{ rangeLabels[range()] }}</small>
+    </article>
+
+    <article class="card kpi">
+      <span>Activation rate</span>
+      <strong>{{ k.activationRate !== null ? k.activationRate + '%' : '—' }}</strong>
+      @if (k.activationRate !== null) {
+        <div class="meter"><span [style.width.%]="k.activationRate"></span></div>
+      }
+      <small class="muted">{{ stageHints.ACTIVE }}</small>
+    </article>
+
+    <article class="card kpi">
+      <span>Time to first bill</span>
+      <strong>{{ k.daysToFirstBill !== null ? k.daysToFirstBill + ' days' : '—' }}</strong>
+      <small class="muted">Average from sign-up</small>
+    </article>
+
+    <button type="button" class="card kpi kpi-button" [class.on]="stuckOnly()" [class.alert]="(k.stuck ?? 0) > 0"
+            [attr.aria-pressed]="stuckOnly()" (click)="toggleStuck()">
+      <span>Stuck tenants</span>
+      <strong>{{ k.stuck ?? '—' }}</strong>
+      <small>Not active after 7 days (14 after the first bill)</small>
+      <em>{{ stuckOnly() ? 'Showing only these · click to show all' : 'Click to show only these' }}</em>
+    </button>
+  </div>
+
+  <!-- ============ FILTERS ============ -->
+  <div class="toolbar">
+    <label class="search">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+      <input type="search" placeholder="Search business, owner, email or phone" [value]="search()" (input)="setSearch($any($event.target).value)" aria-label="Search" />
+    </label>
+    <select class="select" aria-label="Industry" (change)="setIndustry($any($event.target).value)">
+      <option value="" [selected]="!industry()">All industries</option>
+      @for (option of industries(); track option.code) {
+        <option [value]="option.code" [selected]="industry() === option.code">{{ option.name }}</option>
+      }
+    </select>
+    @if (hasFilters()) {
+      <button type="button" class="link-btn" (click)="clearFilters()">Clear filters</button>
+    }
+  </div>
+
+  @if (loadError()) {
+    <div class="empty error">
+      {{ loadError() }}
+      <button type="button" class="btn btn-xs" (click)="loadPipeline()">Try again</button>
+    </div>
+  }
+
+  <!-- ============ BOARD ============ -->
+  <div class="board" [class.is-loading]="loading() && rows().length">
+    @for (column of columns(); track column.key) {
+      <section class="column" [class.stuck]="column.key === 'STUCK'" [attr.aria-label]="column.title">
+        <header class="column-head">
+          <h2 [attr.title]="column.key !== 'STUCK' ? stageHints[column.key] : 'No progress for too long'">{{ column.title }}</h2>
+          <span class="count">{{ column.count }}</span>
+        </header>
+
+        @for (item of column.items; track item.tenantId) {
+          @let w = waiting(item);
+          <button type="button" class="lead" [class.active]="selected()?.tenantId === item.tenantId" (click)="open(item)">
+            <span class="lead-top">
+              <strong>{{ item.name }}</strong>
+              <span [class]="'badge no-dot badge-' + w.tone">{{ w.text }}</span>
+            </span>
+            <span class="lead-sub">{{ item.industry || '—' }}{{ item.city ? ' · ' + item.city : '' }}</span>
+            @if (item.stuck) {
+              <span class="lead-sub">Stuck at {{ stageLabels[item.stage] }}</span>
+            }
+            @if (item.nextStep) {
+              <span class="next"><b>Next:</b> {{ item.nextStep }}</span>
+            }
+            @if (item.lastNudge) {
+              <span class="unassigned nudged">Nudged {{ timeAgo(item.lastNudge.at, '') }}</span>
+            }
+          </button>
+        } @empty {
+          <p class="column-empty">{{ loading() ? 'Loading…' : 'No tenants' }}</p>
+        }
+      </section>
+    }
+  </div>
+
+  @if (meta()?.hasNextPage && !loading()) {
+    <p class="no-results">
+      Showing {{ rows().length }} of {{ meta()!.totalRecords }} tenants.
+      <button type="button" class="btn btn-xs" (click)="loadPipeline(meta()!.page + 1)">Load more</button>
+    </p>
+  }
+
+  @if (hasFilters() && !loading() && !rows().length && !loadError()) {
+    <p class="no-results">
+      No tenants match these filters.
+      <button type="button" class="link-btn" (click)="clearFilters()">Clear filters</button>
+    </p>
+  }
+
+  }
+
+</section>
+
+<!-- ============ DETAIL DRAWER ============ -->
+@if (selected(); as item) {
+  @let w = waiting(item);
+  @let c = item.checklist;
+  <div class="drawer-backdrop" (click)="closeDetail()"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" [attr.aria-label]="item.name">
+    <header class="drawer-head">
+      <div class="drawer-title">
+        <div>
+          <strong>{{ item.name }}</strong>
+          <small>{{ item.industry || '—' }}{{ item.city ? ' · ' + item.city : '' }}</small>
+        </div>
+      </div>
+      <button type="button" class="icon-close" aria-label="Close" (click)="closeDetail()">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </header>
+
+    <div class="drawer-body">
+      <div class="drawer-badges">
+        <span class="badge no-dot badge-neutral">{{ stageLabels[item.stage] }}</span>
+        <span [class]="'badge no-dot badge-' + w.tone">{{ item.stuck ? 'Stuck · ' + w.text : w.text + ' since sign-up' }}</span>
+        @if (item.daysToFirstBill !== null) {
+          <span class="badge no-dot badge-info">First bill on day {{ item.daysToFirstBill }}</span>
+        }
+      </div>
+
+      @if (item.nextStep) {
+        <p class="notice"><strong>Next step:</strong> {{ item.nextStep }}</p>
+      }
+
+      <!-- Milestones -->
+      <h3>Milestones</h3>
+      <ol class="timeline">
+        @for (stage of stages; track stage; let i = $index) {
+          @let current = stageIndex(item.stage);
+          <li [class.done]="i <= current" [class.next]="i === current + 1" [class.late]="i === current + 1 && item.stuck">
+            <span class="dot"></span>
+            <div>
+              <strong>{{ stageLabels[stage] }}</strong>
+              <small>
+                @if (stage === 'FIRST_BILL' && c.firstBillAt) {
+                  {{ formatDate(c.firstBillAt) }}
+                } @else if (i <= current) {
+                  Done
+                } @else if (i === current + 1) {
+                  {{ stageHints[stage] }}
+                } @else {
+                  Not yet
+                }
+              </small>
+            </div>
+          </li>
+        }
+      </ol>
+
+      <!-- Setup checklist (read from the tenant's data) -->
+      <h3>Setup</h3>
+      <ul class="checklist">
+        <li><label [class.done]="c.loggedIn" class="locked"><input type="checkbox" [checked]="!!c.loggedIn" disabled /><span><strong>Owner signed in</strong><small>Set their own password</small></span></label></li>
+        <li><label [class.done]="(c.servicesAdded ?? 0) > 0" class="locked"><input type="checkbox" [checked]="(c.servicesAdded ?? 0) > 0" disabled /><span><strong>Services added</strong><small>{{ c.servicesAdded ?? '—' }} so far</small></span></label></li>
+        <li><label [class.done]="(c.staffAdded ?? 0) > 0" class="locked"><input type="checkbox" [checked]="(c.staffAdded ?? 0) > 0" disabled /><span><strong>Staff added</strong><small>{{ c.staffAdded ?? '—' }} so far</small></span></label></li>
+        <li><label [class.done]="(c.bills ?? 0) > 0" class="locked"><input type="checkbox" [checked]="(c.bills ?? 0) > 0" disabled /><span><strong>Bills raised</strong><small>{{ c.bills ?? '—' }} in all · {{ c.billsLast7Days ?? '—' }} in the last 7 days</small></span></label></li>
+        @if (c.branches !== null) {
+          <li><label class="locked done"><input type="checkbox" checked disabled /><span><strong>Branches</strong><small>{{ c.branches }}</small></span></label></li>
+        }
+      </ul>
+
+      <!-- Owner -->
+      <h3>Owner</h3>
+      <div class="contact">
+        <div>
+          <strong>{{ item.owner || '—' }}</strong>
+          <small>{{ item.phone || item.email || '—' }}</small>
+        </div>
+        @if (item.phone) {
+          <a class="btn btn-sm" [href]="telLink(item.phone)">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg>
+            Call
+          </a>
+        }
+      </div>
+
+      <!-- Nudge -->
+      @if (canNudge && item.stage !== 'ACTIVE') {
+        <h3>Nudge</h3>
+        @if (item.lastNudge) {
+          <p class="muted small">
+            Last nudged {{ timeAgo(item.lastNudge.at, '') }}{{ item.lastNudge.channel ? ' by ' + item.lastNudge.channel.toLowerCase() : '' }}{{ item.lastNudge.by ? ' · ' + item.lastNudge.by : '' }}
+          </p>
+        }
+        <form class="stack" [formGroup]="nudgeForm" (ngSubmit)="nudge()">
+          <label class="field">
+            <span>Send by</span>
+            <select class="select" formControlName="channel">
+              <option value="BOTH">E-mail and WhatsApp</option>
+              <option value="EMAIL">E-mail</option>
+              <option value="WHATSAPP">WhatsApp</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Personal note <small class="muted">optional</small></span>
+            <textarea class="input" rows="2" formControlName="note" maxlength="500" placeholder="e.g. Call me if you need help adding services"></textarea>
+          </label>
+          @if (nudgeError()) {
+            <p class="notice danger">
+              {{ nudgeError() }}
+              @if (needsForce()) {
+                <button type="button" class="btn btn-xs" [disabled]="nudging()" (click)="nudge(true)">Send anyway</button>
+              }
+            </p>
+          }
+        </form>
+      }
+    </div>
+
+    <footer class="drawer-foot">
+      @if (item.tenantId) {
+        <a class="btn btn-sm" routerLink="/super-admin/tenants" [queryParams]="{ tenant: item.tenantId }">Open tenant</a>
+      }
+      <span class="spacer"></span>
+      @if (canNudge && item.stage !== 'ACTIVE') {
+        <button type="button" class="btn btn-sm btn-primary" [disabled]="nudging()" (click)="nudge()">
+          {{ nudging() ? 'Sending…' : 'Send nudge' }}
+        </button>
+      }
+    </footer>
+  </aside>
+}
+
+@if (toast()) {
+  <div class="toast" [class.error]="toastError()" role="status">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+    {{ toast() }}
+  </div>
+}

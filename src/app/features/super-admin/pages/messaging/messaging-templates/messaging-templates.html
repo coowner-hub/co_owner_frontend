@@ -1,0 +1,239 @@
+<article class="card table-card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Message templates</h2>
+      <p class="card-subtitle">WhatsApp templates the platform sends. Drafts go to Meta for review before use.</p>
+    </div>
+    @if (canEdit) {
+      <div class="page-actions">
+        <button type="button" class="btn btn-sm" [disabled]="busyId() === 'sync'" (click)="sync()">
+          {{ busyId() === 'sync' ? 'Syncing…' : 'Sync with Meta' }}
+        </button>
+        <button type="button" class="btn btn-sm btn-dark" (click)="openCreate()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          New template
+        </button>
+      </div>
+    }
+  </div>
+
+  <div class="toolbar">
+    <label class="search">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+      <input type="search" placeholder="Search templates" [value]="search()" (input)="setFilter('search', $any($event.target).value)" aria-label="Search templates" />
+    </label>
+    <select class="select" aria-label="Status" [class.filter-on]="status()" (change)="setFilter('status', $any($event.target).value)">
+      <option value="" [selected]="!status()">All statuses</option>
+      @for (s of statuses; track s) {
+        <option [value]="s" [selected]="status() === s">{{ statusLabels[s] }}</option>
+      }
+    </select>
+    <select class="select" aria-label="Category" [class.filter-on]="category()" (change)="setFilter('category', $any($event.target).value)">
+      <option value="" [selected]="!category()">All categories</option>
+      @for (c of categories; track c) {
+        <option [value]="c" [selected]="category() === c">{{ categoryLabels[c] }}</option>
+      }
+    </select>
+  </div>
+
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>Template</th><th>Used for</th><th>Type</th><th>Submitted</th><th>Status</th><th class="text-right"></th></tr>
+      </thead>
+      <tbody>
+        @if (loadError()) {
+          <tr><td colspan="6"><div class="empty error">{{ loadError() }} <button type="button" class="btn btn-xs" (click)="load()">Try again</button></div></td></tr>
+        } @else if (templates(); as list) {
+          @for (t of list; track t.id) {
+            <tr>
+              <td>
+                <span class="mono cell-title">{{ t.name }}</span>
+                <span class="cell-sub">{{ t.language ?? '' }}{{ t.bodyText ? ' · ' + t.bodyText : '' }}</span>
+                @if (t.status === 'REJECTED' && t.rejectionReason) {
+                  <span class="cell-sub negative">{{ t.rejectionReason }}</span>
+                }
+              </td>
+              <td>{{ t.purpose ? purposeLabels[t.purpose] : '—' }}</td>
+              <td class="muted">{{ t.category ? categoryLabels[t.category] : '—' }}</td>
+              <td class="muted">{{ formatDateTime(t.submittedAt, 'Not yet') }}</td>
+              <td><span [class]="'badge no-dot badge-' + statusTone(t.status)">{{ statusLabels[t.status ?? 'DRAFT'] }}</span></td>
+              <td class="text-right nowrap">
+                @if (confirmDelete()?.id === t.id) {
+                  <span class="muted small">Delete {{ t.name }}?</span>
+                  <button type="button" class="btn btn-xs" (click)="confirmDelete.set(null)">Keep</button>
+                  <button type="button" class="btn btn-xs btn-danger" [disabled]="busyId() === t.id" (click)="remove(t)">Delete</button>
+                } @else {
+                  @if (canEdit) {
+                    @if (t.status === 'APPROVED') {
+                      <button type="button" class="btn btn-xs" (click)="openTest(t)">Send test</button>
+                    }
+                    @if (canChangeContent(t)) {
+                      <button type="button" class="btn btn-xs" [disabled]="busyId() === t.id" (click)="submit(t)">Submit to Meta</button>
+                    }
+                    <button type="button" class="btn btn-xs" (click)="openEdit(t)">Edit</button>
+                  }
+                  @if (canDelete) {
+                    <button type="button" class="btn btn-xs danger" (click)="confirmDelete.set(t)">Delete</button>
+                  }
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6" class="muted">No templates here.</td></tr>
+          }
+        } @else {
+          <tr><td colspan="6" class="muted">Loading…</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</article>
+
+<!-- ============ EDITOR ============ -->
+@if (editing(); as e) {
+  <div class="drawer-backdrop" (click)="close()"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" [attr.aria-label]="e.mode === 'create' ? 'New template' : 'Edit template'">
+    <header class="drawer-head">
+      <div class="drawer-title">
+        <div>
+          <strong>{{ e.mode === 'create' ? 'New template' : form.controls.name.value }}</strong>
+          <small>{{ e.mode === 'create' ? 'Saved as a draft; submit it to Meta afterwards' : (contentLocked() ? 'Only the purpose can change once submitted' : 'Draft') }}</small>
+        </div>
+      </div>
+      <button type="button" class="icon-close" aria-label="Close" (click)="close()">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </header>
+
+    <form class="drawer-body stack" id="template-form" [formGroup]="form" (ngSubmit)="save()" (input)="refreshPreview()" (change)="refreshPreview()" novalidate>
+      <div class="form-row">
+        <label class="field">
+          <span>Name</span>
+          <input class="input mono" formControlName="name" placeholder="payment_reminder" />
+          @if (showError('name')) { <small class="error">Lowercase letters, numbers and underscores only.</small> }
+          @if (formErrors()['name']) { <small class="error">{{ formErrors()['name'] }}</small> }
+        </label>
+        <label class="field">
+          <span>Language</span>
+          <input class="input" formControlName="language" placeholder="en" />
+        </label>
+      </div>
+      <div class="form-row">
+        <label class="field">
+          <span>Category</span>
+          <select class="select" formControlName="category">
+            @for (c of categories; track c) {
+              <option [value]="c">{{ categoryLabels[c] }}</option>
+            }
+          </select>
+        </label>
+        <label class="field">
+          <span>Used for</span>
+          <select class="select" formControlName="purpose">
+            <option value="">Not linked to a system message</option>
+            @for (p of purposes; track p) {
+              <option [value]="p" [disabled]="usedPurposes().has(p) && !(e.mode === 'edit' && e.template.purpose === p)">
+                {{ purposeLabels[p] }}{{ usedPurposes().has(p) && !(e.mode === 'edit' && e.template.purpose === p) ? ' (has a template)' : '' }}
+              </option>
+            }
+          </select>
+        </label>
+      </div>
+      @if (requiredVariables().length) {
+        <p class="notice">
+          This message fills {{ requiredVariables().length }} variable{{ requiredVariables().length === 1 ? '' : 's' }} in order:
+          @for (v of requiredVariables(); track $index; let last = $last) { <strong>{{ ph($index + 1) }}</strong> {{ v }}{{ last ? '.' : ',' }} }
+        </p>
+      }
+
+      <label class="field">
+        <span>Header <small class="muted">optional, up to 60 characters</small></span>
+        <input class="input" formControlName="headerText" maxlength="60" [readonly]="contentLocked()" />
+      </label>
+      <label class="field">
+        <span>Body <small class="muted">use {{ ph(1) }}, {{ ph(2) }} … for variables</small></span>
+        <textarea class="input" rows="5" formControlName="bodyText" maxlength="1024" [readonly]="contentLocked()"></textarea>
+        @if (showError('bodyText')) { <small class="error">Write the message body.</small> }
+        @if (formErrors()['bodyText']) { <small class="error">{{ formErrors()['bodyText'] }}</small> }
+      </label>
+      <label class="field">
+        <span>Footer <small class="muted">optional</small></span>
+        <input class="input" formControlName="footerText" maxlength="60" [readonly]="contentLocked()" />
+      </label>
+
+      @if (form.controls.examples.length) {
+        <fieldset class="field" formArrayName="examples">
+          <span>Example values (Meta needs one per variable)</span>
+          @for (control of form.controls.examples.controls; track $index) {
+            <input class="input" [formControlName]="$index" [placeholder]="'Example for ' + ph($index + 1)" [readonly]="contentLocked()" />
+          }
+          @if (formErrors()['exampleValues']) { <small class="error">{{ formErrors()['exampleValues'] }}</small> }
+        </fieldset>
+      }
+
+      @if (bodyPreview()) {
+        <div class="preview">
+          <small class="muted">Preview</small>
+          @if (form.controls.headerText.value) { <strong>{{ form.controls.headerText.value }}</strong> }
+          <p>{{ bodyPreview() }}</p>
+          @if (form.controls.footerText.value) { <small class="muted">{{ form.controls.footerText.value }}</small> }
+        </div>
+      }
+
+      @if (formErrors()['form']) {
+        <p class="notice danger">{{ formErrors()['form'] }}</p>
+      }
+    </form>
+
+    <footer class="drawer-foot">
+      <span class="spacer"></span>
+      <button type="button" class="btn btn-sm" (click)="close()">Cancel</button>
+      <button type="submit" form="template-form" class="btn btn-sm btn-primary" [disabled]="saving()">
+        {{ e.mode === 'create' ? 'Save draft' : 'Save' }}
+      </button>
+    </footer>
+  </aside>
+}
+
+<!-- ============ TEST SEND ============ -->
+@if (testing(); as t) {
+  <div class="drawer-backdrop" (click)="testing.set(null)"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-label="Send a test message">
+    <header class="drawer-head">
+      <div class="drawer-title">
+        <div>
+          <strong>Send a test</strong>
+          <small class="mono">{{ t.name }}</small>
+        </div>
+      </div>
+      <button type="button" class="icon-close" aria-label="Close" (click)="testing.set(null)">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </header>
+
+    <form class="drawer-body stack" id="test-form" [formGroup]="testForm" (ngSubmit)="sendTest()" novalidate>
+      <p class="muted small">Sends even while WhatsApp sending is switched off, so you can try templates first.</p>
+      <label class="field">
+        <span>WhatsApp number</span>
+        <input class="input" formControlName="to" inputmode="tel" placeholder="919876543210" />
+        @if (testForm.controls.to.invalid && testForm.controls.to.touched) { <small class="error">Enter the number with country code, digits only.</small> }
+      </label>
+      @if (testForm.controls.variables.length) {
+        <fieldset class="field" formArrayName="variables">
+          <span>Variables</span>
+          @for (control of testForm.controls.variables.controls; track $index) {
+            <input class="input" [formControlName]="$index" [placeholder]="ph($index + 1)" />
+          }
+        </fieldset>
+      }
+      @if (testError()) { <p class="notice danger">{{ testError() }}</p> }
+    </form>
+
+    <footer class="drawer-foot">
+      <span class="spacer"></span>
+      <button type="button" class="btn btn-sm" (click)="testing.set(null)">Cancel</button>
+      <button type="submit" form="test-form" class="btn btn-sm btn-primary" [disabled]="saving()">Send test</button>
+    </footer>
+  </aside>
+}

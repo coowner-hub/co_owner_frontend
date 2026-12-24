@@ -1,0 +1,79 @@
+<div class="stack" [formGroup]="form()">
+  <div class="choice" role="radiogroup" aria-label="How the branch starts">
+    <label class="option" [class.selected]="isTrial()" [class.disabled]="!trialAvailable()">
+      <input type="radio" formControlName="mode" value="TRIAL" [attr.disabled]="trialAvailable() ? null : true" />
+      <span>
+        <strong>Free trial</strong>
+        <small>{{ trialAvailable() ? 'Plan and length come from the trial settings' : 'This tenant has already used its trial' }}</small>
+      </span>
+    </label>
+    <label class="option" [class.selected]="!isTrial()">
+      <input type="radio" formControlName="mode" value="PLAN" />
+      <span>
+        <strong>A plan</strong>
+        <small>Paid now, paid later, or a free plan</small>
+      </span>
+    </label>
+  </div>
+
+  @if (!isTrial()) {
+    <div class="form-row">
+      <label class="field">
+        <span>Plan</span>
+        <select class="select" formControlName="planCode" (change)="onPlanChange()">
+          <option value="" disabled>Choose a plan</option>
+          @for (plan of plans(); track plan.code) {
+            <option [value]="plan.code">{{ plan.name }} · {{ formatMoney(plan.monthlyPrice, plan.currency) }}/mo</option>
+          }
+        </select>
+        @if (planMissing()) { <small class="error">Choose a plan.</small> }
+        @else if (errors()['planCode']) { <small class="error">{{ errors()['planCode'] }}</small> }
+      </label>
+      <label class="field">
+        <span>Billing</span>
+        <select class="select" formControlName="billingCycle">
+          <option value="MONTHLY">Monthly</option>
+          <option value="YEARLY" [disabled]="selectedPlan()?.yearlyPrice === null">
+            Yearly{{ selectedPlan()?.yearlyPrice === null ? ' (not offered)' : '' }}
+          </option>
+        </select>
+      </label>
+    </div>
+
+    @if (selectedPlan(); as plan) {
+      @if (price() > 0) {
+        <p class="notice">
+          {{ formatMoney(price(), plan.currency) }} {{ form().controls.billingCycle.value === 'YEARLY' ? 'a year' : 'a month' }},
+          plus GST if the platform charges it.
+        </p>
+
+        <div class="form-row">
+          <label class="field">
+            <span>Payment</span>
+            <select class="select" formControlName="paymentStatus">
+              <option value="SUCCESS">Already received</option>
+              <option value="PENDING">Not yet: verify it later</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Method</span>
+            <select class="select" formControlName="paymentMethod">
+              @for (method of methods; track method) {
+                <option [value]="method">{{ methodLabels[method] }}</option>
+              }
+            </select>
+          </label>
+        </div>
+        <label class="field">
+          <span>Reference (optional)</span>
+          <input class="input" formControlName="referenceNo" placeholder="UPI or bank reference" maxlength="150" autocomplete="off" />
+        </label>
+        @if (form().controls.paymentStatus.value === 'PENDING') {
+          <small class="muted">The branch stays inactive until the payment is verified.</small>
+        }
+      } @else {
+        <p class="notice">This plan is free, so no payment is needed.</p>
+      }
+    }
+  }
+</div>

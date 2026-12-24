@@ -1,0 +1,81 @@
+<article class="card table-card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Message log</h2>
+      <p class="card-subtitle">Every WhatsApp message sent by the platform</p>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <label class="search">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+      <input type="search" placeholder="Search number, template or tenant" [value]="search()" (input)="set('search', $any($event.target).value)" aria-label="Search messages" />
+    </label>
+    <select class="select" aria-label="Status" [class.filter-on]="status()" (change)="set('status', $any($event.target).value)">
+      <option value="" [selected]="!status()">All statuses</option>
+      @for (s of statuses; track s) {
+        <option [value]="s" [selected]="status() === s">{{ statusLabels[s] }}</option>
+      }
+    </select>
+    <select class="select" aria-label="Purpose" [class.filter-on]="purpose()" (change)="set('purpose', $any($event.target).value)">
+      <option value="" [selected]="!purpose()">All purposes</option>
+      @for (p of purposes; track p) {
+        <option [value]="p" [selected]="purpose() === p">{{ purposeLabels[p] }}</option>
+      }
+    </select>
+  </div>
+
+  <div class="table-wrap" [class.is-loading]="loading() && rows().length">
+    <table class="table">
+      <thead>
+        <tr><th>When</th><th>To</th><th>Template</th><th>Tenant</th><th>Status</th><th class="text-right">Cost</th></tr>
+      </thead>
+      <tbody>
+        @if (loadError()) {
+          <tr><td colspan="6"><div class="empty error">{{ loadError() }} <button type="button" class="btn btn-xs" (click)="load()">Try again</button></div></td></tr>
+        } @else {
+          @for (row of rows(); track row.id) {
+            @let tenant = ref(row.admin);
+            <tr>
+              <td class="muted nowrap">{{ formatDateTime(when(row)) }}</td>
+              <td class="mono">{{ row.recipient ?? '—' }}</td>
+              <td>
+                <span class="mono cell-title">{{ row.templateName ?? '—' }}</span>
+                <span class="cell-sub">{{ purposeLabel(row.purpose) }}</span>
+              </td>
+              <td>
+                @if (tenant?.id) {
+                  <a routerLink="/super-admin/tenants" [queryParams]="{ tenant: tenant!.id }">{{ tenant!.name }}</a>
+                } @else {
+                  <span class="muted">{{ tenant?.name ?? 'Platform' }}</span>
+                }
+              </td>
+              <td>
+                <span [class]="'badge no-dot badge-' + tone(row.status)">{{ row.status ? statusLabels[row.status] : '—' }}</span>
+                @if (row.errorMessage || row.errorCode) {
+                  <span class="cell-sub negative" [attr.title]="row.errorMessage">{{ row.errorCode ? row.errorCode + ': ' : '' }}{{ row.errorMessage }}</span>
+                }
+              </td>
+              <td class="text-right">{{ row.cost ? formatMoney(row.cost) : '—' }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6" class="muted">{{ loading() ? 'Loading…' : 'No messages match.' }}</td></tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (meta(); as m) {
+    @if (m.totalPages > 1) {
+      <footer class="table-foot">
+        <span class="muted">{{ m.totalRecords }} messages</span>
+        <div class="pager">
+          <button type="button" class="btn btn-xs" [disabled]="!m.hasPreviousPage || loading()" (click)="goToPage(m.page - 1)">Previous</button>
+          <span>Page {{ m.page }} of {{ m.totalPages }}</span>
+          <button type="button" class="btn btn-xs" [disabled]="!m.hasNextPage || loading()" (click)="goToPage(m.page + 1)">Next</button>
+        </div>
+      </footer>
+    }
+  }
+</article>
