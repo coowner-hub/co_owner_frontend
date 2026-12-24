@@ -4,7 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { PaginationMeta } from '../../../../../core/models/api.model';
 import { AuthService } from '../../../../../core/services/auth.service';
 import { apiErrorMessage } from '../../../../../shared/utils/api-error';
-import { formatDateTime } from '../../../../../shared/utils/date-format';
+import { formatDate, formatDateTime } from '../../../../../shared/utils/date-format';
 import { saveFile } from '../../../../../shared/utils/download';
 import { formatMoney } from '../../../../../shared/utils/money';
 import {
@@ -45,6 +45,7 @@ export class BillingPayments implements OnInit {
   readonly methodLabels: Partial<Record<string, string>> = PAYMENT_METHOD_LABELS;
   readonly formatMoney = formatMoney;
   readonly formatDateTime = formatDateTime;
+  readonly formatDate = formatDate;
   readonly tone = paymentTone;
   readonly canEdit = this.auth.can('BILLING', 'EDIT');
 

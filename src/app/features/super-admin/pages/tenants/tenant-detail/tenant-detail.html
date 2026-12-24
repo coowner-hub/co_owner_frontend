@@ -1022,6 +1022,7 @@
                     <th>Date</th>
                     <th>Branch</th>
                     <th>Plan</th>
+                    <th>Ends</th>
                     <th>Method</th>
                     <th class="text-right">Amount</th>
                     <th>Status</th>
@@ -1032,8 +1033,9 @@
                   @for (payment of list; track payment.id) {
                     <tr>
                       <td>{{ formatDate(payment.paidAt ?? payment.createdAt) }}</td>
-                      <td>{{ payment.branch?.name ?? '—' }}</td>
+                      <td>{{ paymentBranchName(payment) }}</td>
                       <td>{{ paymentPlan(payment) }}</td>
+                      <td class="nowrap">{{ formatDate(paymentEnds(payment)) }}</td>
                       <td>
                         {{ methodLabel(payment.method) }}
                         @if (payment.referenceNo) {
@@ -1062,7 +1064,7 @@
                     </tr>
                   } @empty {
                     <tr>
-                      <td colspan="7">
+                      <td colspan="8">
                         <div class="empty">
                           No payments{{ paymentFilter() ? ' with this status' : ' yet' }}.
                         </div>

@@ -35,6 +35,41 @@ function branchRef(raw: unknown): { id: string; name: string } | null {
   return ref(at(raw, 'branch', 'subscription.branch'));
 }
 
+/** The branch a payment is for: on the payment itself or on its subscription. */
+export const paymentBranch = branchRef;
+
+/**
+ * The period a payment's subscription runs for. The spec types `subscription` only as
+ * "object", so try the likely names (branch subscriptions use `startsAt` / `endsAt`).
+ */
+export function paymentPeriod(raw: unknown): { startsAt: string | null; endsAt: string | null } {
+  return {
+    startsAt: orNull(
+      str(
+        raw,
+        'subscription.startsAt',
+        'subscription.currentPeriodStart',
+        'subscription.periodStart',
+        'subscription.startDate',
+        'periodStart',
+        'startsAt',
+      ),
+    ),
+    endsAt: orNull(
+      str(
+        raw,
+        'subscription.endsAt',
+        'subscription.currentPeriodEnd',
+        'subscription.periodEnd',
+        'subscription.endDate',
+        'subscription.expiresAt',
+        'periodEnd',
+        'endsAt',
+      ),
+    ),
+  };
+}
+
 export function readBillingSummary(raw: unknown): BillingSummary {
   return {
     currency: str(raw, 'currency') || 'INR',
@@ -101,6 +136,7 @@ export function readPayment(raw: unknown): BillingPayment {
     planName: str(raw, 'subscription.plan.name', 'plan.name'),
     billingCycle: str(raw, 'subscription.billingCycle', 'billingCycle'),
     subscriptionStatus: str(raw, 'subscription.status'),
+    ...paymentPeriod(raw),
     branch: branchRef(raw),
     tenant: tenantRef(raw),
   };

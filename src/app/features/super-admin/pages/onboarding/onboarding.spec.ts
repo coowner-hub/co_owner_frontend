@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/services/auth.service';
-import { readOnboardingSummary } from '../../services/onboarding.service';
+import { readOnboardingRow, readOnboardingSummary } from '../../services/onboarding.service';
 import { META } from '../tenants/tenant-fixtures';
 import { Onboarding } from './onboarding';
 
@@ -80,29 +80,53 @@ describe('Onboarding pipeline', () => {
 
   afterEach(() => http?.verify());
 
-  it('sorts tenants into stage columns, with stuck ones separate and API counts', async () => {
+  it('shows the stage funnel with API counts, and lists stuck tenants first', async () => {
     const fixture = await setup();
     const page = fixture.componentInstance;
-    const cols = page.columns();
-    expect(cols.map((c) => c.count)).toEqual([5, 0, 4, 3, 6, 2]);
-    expect(cols.map((c) => c.items.map((i) => i.name))).toEqual([
-      ['Fit Studio'],
-      [],
-      ['Care Dental'],
-      [],
-      ['Glow Salon'],
-      ['Brow Bar'],
+    expect(page.funnel().map((s) => s.count)).toEqual([5, 0, 4, 3, 6]);
+    expect(page.stuckCount()).toBe(2);
+    expect(page.stuckRows().map((r) => r.name)).toEqual(['Brow Bar']);
+    expect(page.onTrackRows().map((r) => r.name)).toEqual([
+      'Fit Studio',
+      'Care Dental',
+      'Glow Salon',
     ]);
-    const text = fixture.nativeElement.textContent as string;
+
+    const el = fixture.nativeElement as HTMLElement;
+    const names = [...el.querySelectorAll('tbody tr.clickable .cell-title')].map((n) =>
+      n.textContent?.trim(),
+    );
+    expect(names).toEqual(['Brow Bar', 'Fit Studio', 'Care Dental', 'Glow Salon']);
+    const groups = [...el.querySelectorAll('tbody tr.group .group-title')].map((n) =>
+      n.textContent?.trim(),
+    );
+    expect(groups).toEqual(['Stuck', 'On track']);
+
+    const text = el.textContent as string;
     expect(text).toContain('75%');
     expect(text).toContain('1.8 days');
     expect(text).toContain('Bill on more days');
   });
 
+  it('filters by a funnel stage, and clicking it again shows all', async () => {
+    const fixture = await setup();
+    const page = fixture.componentInstance;
+    page.setStage('SET_UP');
+    let req = http.expectOne((r) => r.url === `${base}/pipeline`);
+    expect(req.request.params.get('stage')).toBe('SET_UP');
+    req.flush(ok([], META));
+    expect(page.hasFilters()).toBe(true);
+
+    page.setStage('SET_UP');
+    req = http.expectOne((r) => r.url === `${base}/pipeline`);
+    expect(req.request.params.get('stage')).toBeNull();
+    req.flush(ok([], META));
+  });
+
   it('nudges a tenant and offers to send anyway after a 409', async () => {
     const fixture = await setup();
     const page = fixture.componentInstance;
-    page.open(page.columns()[0].items[0]);
+    page.open(page.onTrackRows()[0]);
     page.nudgeForm.setValue({ channel: 'WHATSAPP', note: '' });
 
     page.nudge();
@@ -139,5 +163,26 @@ describe('onboarding summary reader', () => {
     expect(readOnboardingSummary({ funnel: [{ stage: 'SET_UP', count: 4 }] }).funnel).toEqual({
       SET_UP: 4,
     });
+  });
+});
+
+describe('onboarding row reader', () => {
+  it('uses the business name, falling back to the owner only when there is none', () => {
+    const nested = readOnboardingRow({
+      tenant: {
+        id: 'adm_1',
+        name: 'sameer',
+        profile: { businessName: 'anique', businessType: 'Salon', city: 'Hyderabad' },
+      },
+      stage: 'SIGNED_UP',
+    });
+    expect(nested.name).toBe('anique');
+    expect(nested.owner).toBe('sameer');
+    expect(nested.industry).toBe('Salon');
+    expect(nested.city).toBe('Hyderabad');
+
+    expect(
+      readOnboardingRow({ tenant: { id: 'adm_2', name: 'Spa' }, stage: 'SIGNED_UP' }).name,
+    ).toBe('Spa');
   });
 });

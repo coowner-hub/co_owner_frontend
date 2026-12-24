@@ -87,6 +87,7 @@
           <th>Created</th>
           <th>Branch</th>
           <th>Plan</th>
+          <th>Ends</th>
           <th>Method</th>
           <th>Status</th>
           <th class="text-right">Amount</th>
@@ -96,7 +97,7 @@
       <tbody>
         @if (loadError()) {
           <tr>
-            <td colspan="7">
+            <td colspan="8">
               <div class="empty error">
                 {{ loadError() }}
                 <button type="button" class="btn btn-xs" (click)="load()">Try again</button>
@@ -115,6 +116,7 @@
                 {{ row.planName || '—' }}
                 <span class="cell-sub muted">{{ row.billingCycle.toLowerCase() }}</span>
               </td>
+              <td class="nowrap">{{ formatDate(row.endsAt) }}</td>
               <td>
                 {{ methodLabel(row.method) }}
                 @if (row.referenceNo) {
@@ -147,7 +149,7 @@
             </tr>
           } @empty {
             <tr>
-              <td colspan="7">
+              <td colspan="8">
                 <div class="empty">
                   {{
                     loading()

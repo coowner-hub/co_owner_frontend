@@ -23,16 +23,20 @@ import {
 import { IndustriesService } from '../../services/industries.service';
 import { OnboardingService } from '../../services/onboarding.service';
 
-/** The API's page-size limit; the board loads this many and offers "Load more". */
+/** The API's page-size limit; the list loads this many and offers "Load more". */
 const PAGE_SIZE = 100;
 
-interface Column {
-  key: OnboardingStage | 'STUCK';
-  title: string;
+interface FunnelStep {
+  stage: OnboardingStage;
+  label: string;
+  hint: string;
   /** From `meta.columns`, so it counts tenants not loaded yet. */
   count: number;
-  items: OnboardingRow[];
 }
+
+type ListEntry =
+  | { type: 'group'; key: string; title: string; count: number; stuck: boolean }
+  | { type: 'row'; key: string; item: OnboardingRow };
 
 /** Where every new tenant is in onboarding, who is stuck, and a nudge to move them on. */
 @Component({
@@ -92,11 +96,19 @@ export class Onboarding {
   readonly industry = signal('');
   readonly search = signal('');
   readonly stuckOnly = signal(false);
+  /** The funnel step picked, if any (the API's `stage` filter). */
+  readonly stage = signal<OnboardingStage | ''>('');
   readonly industries = signal<Industry[]>([]);
 
   readonly hasFilters = computed(
-    () => !!this.search().trim() || !!this.industry() || this.stuckOnly(),
+    () => !!this.search().trim() || !!this.industry() || this.stuckOnly() || !!this.stage(),
   );
+
+  /** Click a funnel step to show only that stage; click it again to show all. */
+  setStage(stage: OnboardingStage): void {
+    this.stage.update((current) => (current === stage ? '' : stage));
+    this.loadPipeline();
+  }
 
   setRange(value: string): void {
     this.range.set(value as OnboardingRange);
@@ -123,6 +135,7 @@ export class Onboarding {
     this.search.set('');
     this.industry.set('');
     this.stuckOnly.set(false);
+    this.stage.set('');
     this.load();
   }
 
@@ -159,6 +172,7 @@ export class Onboarding {
         industry: this.industry(),
         search: this.search().trim(),
         stuck: this.stuckOnly() || undefined,
+        stage: this.stage(),
         page,
         limit: PAGE_SIZE,
       })
@@ -180,28 +194,48 @@ export class Onboarding {
       });
   }
 
-  /** One column per stage plus "Stuck"; stuck tenants only show in the Stuck column. */
-  readonly columns = computed<Column[]>(() => {
+  /** The funnel above the list: each stage with its count (from `meta.columns` when given). */
+  readonly funnel = computed<FunnelStep[]>(() => {
     const rows = this.rows();
     const counts = this.columnCounts();
-    const stageColumns: Column[] = ONBOARDING_STAGES.map((stage) => {
-      const items = rows.filter((r) => r.stage === stage && !r.stuck);
-      return {
-        key: stage,
-        title: ONBOARDING_STAGE_LABELS[stage],
-        count: counts[stage] ?? items.length,
-        items,
-      };
-    });
-    const stuck = rows.filter((r) => r.stuck);
+    return ONBOARDING_STAGES.map((stage) => ({
+      stage,
+      label: ONBOARDING_STAGE_LABELS[stage],
+      hint: ONBOARDING_STAGE_HINTS[stage],
+      count: counts[stage] ?? rows.filter((r) => r.stage === stage).length,
+    }));
+  });
+
+  /** Stuck tenants are listed first, under their own heading. */
+  readonly stuckRows = computed(() => this.rows().filter((r) => r.stuck));
+  readonly onTrackRows = computed(() => this.rows().filter((r) => !r.stuck));
+  readonly stuckCount = computed(() => {
+    const counts = this.columnCounts();
+    return counts['STUCK'] ?? counts['stuck'] ?? this.stuckRows().length;
+  });
+
+  /** The list's rows in order: "Stuck" and "On track" headings (when both exist) and tenants. */
+  readonly entries = computed<ListEntry[]>(() => {
+    const stuck = this.stuckRows();
+    const onTrack = this.onTrackRows();
+    const rows = (list: OnboardingRow[]): ListEntry[] =>
+      list.map((item) => ({ type: 'row', key: item.tenantId, item }));
+    if (!stuck.length) return rows(onTrack);
     return [
-      ...stageColumns,
-      {
-        key: 'STUCK',
-        title: 'Stuck',
-        count: counts['STUCK'] ?? counts['stuck'] ?? stuck.length,
-        items: stuck,
-      },
+      { type: 'group', key: 'g-stuck', title: 'Stuck', count: this.stuckCount(), stuck: true },
+      ...rows(stuck),
+      ...(onTrack.length
+        ? [
+            {
+              type: 'group',
+              key: 'g-on-track',
+              title: 'On track',
+              count: onTrack.length,
+              stuck: false,
+            } as ListEntry,
+          ]
+        : []),
+      ...rows(onTrack),
     ];
   });
 

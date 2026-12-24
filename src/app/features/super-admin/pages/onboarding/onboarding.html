@@ -91,51 +91,102 @@
     </div>
   }
 
-  <!-- ============ BOARD ============ -->
-  <div class="board" [class.is-loading]="loading() && rows().length">
-    @for (column of columns(); track column.key) {
-      <section class="column" [class.stuck]="column.key === 'STUCK'" [attr.aria-label]="column.title">
-        <header class="column-head">
-          <h2 [attr.title]="column.key !== 'STUCK' ? stageHints[column.key] : 'No progress for too long'">{{ column.title }}</h2>
-          <span class="count">{{ column.count }}</span>
-        </header>
-
-        @for (item of column.items; track item.tenantId) {
-          @let w = waiting(item);
-          <button type="button" class="lead" [class.active]="selected()?.tenantId === item.tenantId" (click)="open(item)">
-            <span class="lead-top">
-              <strong>{{ item.name }}</strong>
-              <span [class]="'badge no-dot badge-' + w.tone">{{ w.text }}</span>
-            </span>
-            <span class="lead-sub">{{ item.industry || '—' }}{{ item.city ? ' · ' + item.city : '' }}</span>
-            @if (item.stuck) {
-              <span class="lead-sub">Stuck at {{ stageLabels[item.stage] }}</span>
-            }
-            @if (item.nextStep) {
-              <span class="next"><b>Next:</b> {{ item.nextStep }}</span>
-            }
-            @if (item.lastNudge) {
-              <span class="unassigned nudged">Nudged {{ timeAgo(item.lastNudge.at, '') }}</span>
-            }
-          </button>
-        } @empty {
-          <p class="column-empty">{{ loading() ? 'Loading…' : 'No tenants' }}</p>
-        }
-      </section>
+  <!-- ============ FUNNEL ============ -->
+  <nav class="funnel" aria-label="Onboarding stages">
+    @for (step of funnel(); track step.stage; let i = $index) {
+      <button type="button" class="step" [class.on]="stage() === step.stage" [class.empty]="!step.count"
+              [attr.aria-pressed]="stage() === step.stage" [title]="step.hint" (click)="setStage(step.stage)">
+        <span class="step-index">{{ i + 1 }}</span>
+        <span class="step-text">
+          <span class="step-label">{{ step.label }}</span>
+          <strong>{{ step.count }}</strong>
+        </span>
+      </button>
     }
-  </div>
+  </nav>
+
+  <!-- ============ LIST ============ -->
+  <article class="card table-card">
+    <div class="table-wrap" [class.is-loading]="loading() && rows().length">
+      <table class="table pipeline">
+        <thead>
+          <tr>
+            <th>Tenant</th>
+            <th>Progress</th>
+            <th>Signed up</th>
+            <th>Next step</th>
+            <th>Last nudge</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (entry of entries(); track entry.key) {
+            @if (entry.type === 'group') {
+              <tr class="group" [class.stuck]="entry.stuck">
+                <td colspan="6">
+                  <span class="group-title">{{ entry.title }}</span>
+                  <span class="group-count">{{ entry.count }}</span>
+                  @if (entry.stuck) {
+                    <small>No progress for 7 days (14 after the first bill). Nudge or call them.</small>
+                  }
+                </td>
+              </tr>
+            } @else {
+              @let item = entry.item;
+              @let w = waiting(item);
+              @let current = stageIndex(item.stage);
+              <tr class="clickable" [class.stuck-row]="item.stuck" [class.selected]="selected()?.tenantId === item.tenantId"
+                  (click)="open(item)">
+                <td>
+                  <span class="cell-title">{{ item.name }}</span>
+                  <span class="cell-sub">
+                    {{ item.owner && item.owner !== item.name ? item.owner : (item.email || '—') }}{{ item.industry ? ' · ' + item.industry : '' }}{{ item.city ? ' · ' + item.city : '' }}
+                  </span>
+                </td>
+                <td>
+                  <span class="steps" [attr.aria-label]="'Stage ' + (current + 1) + ' of ' + stages.length + ': ' + stageLabels[item.stage]">
+                    @for (s of stages; track s; let i = $index) {
+                      <i [class.done]="i <= current" [class.late]="item.stuck && i === current + 1"></i>
+                    }
+                  </span>
+                  <span class="cell-sub">{{ stageLabels[item.stage] }}</span>
+                </td>
+                <td><span [class]="'badge no-dot badge-' + w.tone">{{ w.text }}</span></td>
+                <td class="next-cell" [title]="item.nextStep">{{ item.nextStep || '—' }}</td>
+                <td class="muted nowrap">{{ item.lastNudge ? timeAgo(item.lastNudge.at, '') : 'Never' }}</td>
+                <td class="text-right">
+                  <button type="button" class="btn btn-xs" (click)="$event.stopPropagation(); open(item)">
+                    {{ canNudge && item.stage !== 'ACTIVE' ? 'Nudge' : 'Open' }}
+                  </button>
+                </td>
+              </tr>
+            }
+          }
+          @if (!rows().length) {
+            <tr>
+              <td colspan="6">
+                <div class="empty">
+                  @if (loading()) {
+                    Loading…
+                  } @else if (hasFilters()) {
+                    No tenants match these filters.
+                    <button type="button" class="link-btn" (click)="clearFilters()">Clear filters</button>
+                  } @else {
+                    No one signed up in this period.
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </article>
 
   @if (meta()?.hasNextPage && !loading()) {
     <p class="no-results">
       Showing {{ rows().length }} of {{ meta()!.totalRecords }} tenants.
       <button type="button" class="btn btn-xs" (click)="loadPipeline(meta()!.page + 1)">Load more</button>
-    </p>
-  }
-
-  @if (hasFilters() && !loading() && !rows().length && !loadError()) {
-    <p class="no-results">
-      No tenants match these filters.
-      <button type="button" class="link-btn" (click)="clearFilters()">Clear filters</button>
     </p>
   }
 

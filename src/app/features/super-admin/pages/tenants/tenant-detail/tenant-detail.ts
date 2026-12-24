@@ -46,6 +46,7 @@ import { BillingService } from '../../../services/billing.service';
 import { BranchAutopay, MANDATE_STATUS_LABELS, MandateStatus } from '../../../models/billing.model';
 import { mandateLive, mandateTone } from '../../billing/billing-autopay/billing-autopay';
 import { auditActor, auditChange, auditTarget, auditTone } from '../../../utils/audit-format';
+import { paymentBranch, paymentPeriod } from '../../../utils/billing-read';
 import { BranchEditor } from '../branch-editor/branch-editor';
 import { SubscriptionAction, SubscriptionDialog } from '../subscription-dialog/subscription-dialog';
 import { GSTIN_MAX, PHONE } from '../tenant-forms';
@@ -556,6 +557,16 @@ export class TenantDetail {
 
   paymentPlan(payment: TenantPayment): string {
     return payment.subscription?.plan?.name ?? '—';
+  }
+
+  /** The API may put the branch on the payment or on its subscription (as Billing reads it). */
+  paymentBranchName(payment: TenantPayment): string {
+    return paymentBranch(payment)?.name || '—';
+  }
+
+  /** When the subscription period this payment covers ends. */
+  paymentEnds(payment: TenantPayment): string | null {
+    return paymentPeriod(payment).endsAt;
   }
 
   // ---------- Notes ----------

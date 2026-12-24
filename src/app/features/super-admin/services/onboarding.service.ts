@@ -30,12 +30,34 @@ export function readOnboardingRow(raw: unknown): OnboardingRow {
   const nudge = at(raw, 'lastNudge');
   return {
     tenantId: str(tenant, 'id', 'adminId') || str(raw, 'adminId', 'tenantId'),
-    name: str(tenant, 'businessName', 'name') || 'Unnamed tenant',
+    // `tenant` is untyped in the spec, and the business details may sit on a nested profile
+    // (as on the tenant detail). Fall back to the owner's name only when there's no business.
+    name:
+      str(
+        tenant,
+        'businessName',
+        'profile.businessName',
+        'adminProfile.businessName',
+        'business.name',
+        'business.businessName',
+      ) ||
+      str(raw, 'businessName') ||
+      str(tenant, 'name') ||
+      'Unnamed tenant',
     owner: str(tenant, 'name', 'ownerName', 'owner.name'),
     phone: str(tenant, 'phone', 'mobile', 'owner.phone'),
     email: str(tenant, 'email', 'owner.email'),
-    industry: str(tenant, 'industry.name', 'industryName', 'businessType'),
-    city: str(tenant, 'city', 'address.city'),
+    industry: str(
+      tenant,
+      'industry.name',
+      'industryName',
+      'profile.industry.name',
+      'profile.businessType',
+      'adminProfile.businessType',
+      'business.industry.name',
+      'businessType',
+    ),
+    city: str(tenant, 'city', 'address.city', 'profile.city', 'adminProfile.city', 'business.city'),
     stage: stageOf(str(raw, 'stage')),
     stuck: bool(raw, 'stuck') ?? false,
     daysSinceSignup: num(raw, 'daysSinceSignup'),

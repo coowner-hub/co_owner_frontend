@@ -97,6 +97,9 @@ export interface BillingPayment {
   planName: string;
   billingCycle: string;
   subscriptionStatus: string;
+  /** The subscription period this payment covers (read from `subscription`; untyped in the spec). */
+  startsAt: string | null;
+  endsAt: string | null;
   branch: Ref | null;
   tenant: Ref | null;
 }

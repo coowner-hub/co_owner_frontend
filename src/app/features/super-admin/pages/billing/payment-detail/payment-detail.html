@@ -61,6 +61,14 @@
           <dd>{{ d.subscriptionStatus || '—' }}</dd>
         </div>
         <div>
+          <dt>Period starts</dt>
+          <dd>{{ formatDate(d.startsAt) }}</dd>
+        </div>
+        <div>
+          <dt>Period ends</dt>
+          <dd>{{ formatDate(d.endsAt) }}</dd>
+        </div>
+        <div>
           <dt>Created</dt>
           <dd>{{ formatDateTime(d.createdAt) }}</dd>
         </div>
