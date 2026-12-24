@@ -2,93 +2,33 @@
   <div class="page-header">
     <div>
       <h1>My account</h1>
-      <p>Your profile, password and signed-in devices</p>
+      <p>Your profile and signed-in devices</p>
     </div>
   </div>
 
-  <div class="account-grid">
-    <article class="card stack account-card">
-      <h2 class="card-title">Profile</h2>
-      @if (user(); as u) {
-        <dl class="facts">
-          <div>
-            <dt>Name</dt>
-            <dd>{{ u.name }}</dd>
-          </div>
-          <div>
-            <dt>E-mail</dt>
-            <dd>{{ u.email }}</dd>
-          </div>
-          <div>
-            <dt>Role</dt>
-            <dd>{{ roleLabel() }}</dd>
-          </div>
-          <div>
-            <dt>Status</dt>
-            <dd>{{ u.status || '—' }}</dd>
-          </div>
-        </dl>
-      }
-    </article>
-
-    <article class="card stack account-card">
-      <h2 class="card-title">Change password</h2>
-      <form class="stack" [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate>
-        <label class="field">
-          <span>Current password</span>
-          <input
-            class="input"
-            type="password"
-            formControlName="currentPassword"
-            autocomplete="current-password"
-          />
-          @if (invalid('currentPassword')) {
-            <small class="error">Enter your current password.</small>
-          }
-          @if (passwordErrors()['currentPassword']; as e) {
-            <small class="error">{{ e }}</small>
-          }
-        </label>
-        <label class="field">
-          <span>New password</span>
-          <input
-            class="input"
-            type="password"
-            formControlName="newPassword"
-            autocomplete="new-password"
-          />
-          @if (invalid('newPassword')) {
-            <small class="error"
-              >8–128 characters with upper and lower case letters, a number and a symbol.</small
-            >
-          }
-          @if (passwordErrors()['newPassword']; as e) {
-            <small class="error">{{ e }}</small>
-          }
-        </label>
-        <label class="field">
-          <span>Confirm new password</span>
-          <input
-            class="input"
-            type="password"
-            formControlName="confirmPassword"
-            autocomplete="new-password"
-          />
-          @if (passwordForm.controls.confirmPassword.touched && mismatch()) {
-            <small class="error">The passwords don’t match.</small>
-          }
-        </label>
-        @if (passwordMessage()) {
-          <p class="notice">{{ passwordMessage() }}</p>
-        }
-        <div class="form-actions">
-          <button type="submit" class="btn btn-sm btn-primary" [disabled]="savingPassword()">
-            {{ savingPassword() ? 'Saving…' : 'Change password' }}
-          </button>
+  <article class="card stack account-card">
+    <h2 class="card-title">Profile</h2>
+    @if (user(); as u) {
+      <dl class="facts">
+        <div>
+          <dt>Name</dt>
+          <dd>{{ u.name }}</dd>
         </div>
-      </form>
-    </article>
-  </div>
+        <div>
+          <dt>E-mail</dt>
+          <dd>{{ u.email }}</dd>
+        </div>
+        <div>
+          <dt>Role</dt>
+          <dd>{{ roleLabel() }}</dd>
+        </div>
+        <div>
+          <dt>Status</dt>
+          <dd>{{ u.status || '—' }}</dd>
+        </div>
+      </dl>
+    }
+  </article>
 
   <article class="card table-card">
     <div class="card-header">

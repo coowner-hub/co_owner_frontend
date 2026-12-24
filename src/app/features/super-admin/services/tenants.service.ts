@@ -118,27 +118,6 @@ export class TenantsService {
     return this.api.patch(`${this.base}/${adminId}/activate`, { reason });
   }
 
-  /** Leave the password out to have the API generate one; it's returned once. */
-  resetPassword(
-    adminId: string,
-    temporaryPassword?: string,
-  ): Observable<{ temporaryPassword: string }> {
-    return this.api
-      .post<unknown>(
-        `${this.base}/${adminId}/reset-password`,
-        temporaryPassword ? { temporaryPassword } : {},
-      )
-      .pipe(
-        map((d) => ({
-          // Returned once; if the API doesn't echo a password we chose, show the one we sent.
-          temporaryPassword:
-            str(d, 'temporaryPassword', 'password', 'tempPassword', 'newPassword') ||
-            temporaryPassword ||
-            '',
-        })),
-      );
-  }
-
   payments(
     adminId: string,
     query: { page?: number; limit?: number; status?: PaymentStatus | '' } = {},

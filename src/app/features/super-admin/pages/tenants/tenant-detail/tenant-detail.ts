@@ -18,7 +18,6 @@ import { apiErrorMessage, apiFieldErrors } from '../../../../../shared/utils/api
 import { formatDate, formatDateTime, timeAgo } from '../../../../../shared/utils/date-format';
 import { saveFile } from '../../../../../shared/utils/download';
 import { formatMoney } from '../../../../../shared/utils/money';
-import { STRONG_PASSWORD, generatePassword } from '../../../../../shared/utils/password';
 import { initials } from '../../../data/super-admin.mock';
 import { AuditLogEntry } from '../../../models/audit.model';
 import { Notice } from '../../../models/notice.model';
@@ -151,7 +150,6 @@ export class TenantDetail {
     this.tab.set('overview');
     this.editing.set(false);
     this.ownerAction.set(null);
-    this.newPassword.set(null);
     this.branchAction.set(null);
     this.payments.set(null);
     this.notes.set(null);
@@ -293,36 +291,19 @@ export class TenantDetail {
     });
   }
 
-  // ---------- Owner account: suspend, activate, reset password ----------
+  // ---------- Owner account: suspend, activate ----------
+  // No password reset here on purpose: super admins don't set tenant passwords. Owners use
+  // "Forgot password" themselves.
 
   /** The account action waiting for confirmation. */
-  readonly ownerAction = signal<'suspend' | 'activate' | 'reset' | null>(null);
-  /** Shown once after a reset. */
-  readonly newPassword = signal<string | null>(null);
+  readonly ownerAction = signal<'suspend' | 'activate' | null>(null);
 
   readonly reasonForm = this.fb.group({
     reason: ['', [Validators.required, Validators.minLength(5), Validators.maxLength(500)]],
   });
 
-  /** Reset: let the API generate the password, or set one ourselves. */
-  readonly passwordForm = this.fb.group({
-    mode: ['generate' as 'generate' | 'custom'],
-    password: ['', [Validators.pattern(STRONG_PASSWORD), Validators.maxLength(128)]],
-  });
-
-  suggestPassword(): void {
-    this.passwordForm.patchValue({ mode: 'custom', password: generatePassword() });
-  }
-
-  passwordInvalid(): boolean {
-    const { mode, password } = this.passwordForm.getRawValue();
-    return mode === 'custom' && (!password || this.passwordForm.controls.password.invalid);
-  }
-
-  askOwner(action: 'suspend' | 'activate' | 'reset'): void {
+  askOwner(action: 'suspend' | 'activate'): void {
     this.reasonForm.reset();
-    this.passwordForm.reset({ mode: 'generate', password: '' });
-    this.newPassword.set(null);
     this.ownerAction.set(action);
   }
 
@@ -335,29 +316,6 @@ export class TenantDetail {
     const action = this.ownerAction();
     if (!action || this.busy()) return;
     const id = this.tenantId();
-
-    if (action === 'reset') {
-      const { mode, password } = this.passwordForm.getRawValue();
-      if (this.passwordInvalid()) {
-        this.passwordForm.markAllAsTouched();
-        return;
-      }
-      this.busy.set(true);
-      this.tenantsApi.resetPassword(id, mode === 'custom' ? password : undefined).subscribe({
-        next: (res) => {
-          this.busy.set(false);
-          this.ownerAction.set(null);
-          this.newPassword.set(res.temporaryPassword || null);
-          this.notify.emit({ message: 'Password reset. The owner has been signed out.' });
-          this.staleActivity();
-        },
-        error: (err) => {
-          this.busy.set(false);
-          this.fail(err, 'Couldn’t reset the password.');
-        },
-      });
-      return;
-    }
 
     if (this.reasonForm.invalid) {
       this.reasonForm.markAllAsTouched();

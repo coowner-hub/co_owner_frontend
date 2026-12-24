@@ -210,8 +210,12 @@ export class AuthService {
   // ACTIVE SESSIONS (DEVICES)
   sessions(): Observable<AuthSession[]> {
     return this.http
-      .get<ApiResponse<AuthSession[]>>(`${this.apiUrl}/auth/sessions`, { withCredentials: true })
-      .pipe(map(res => res.data ?? []));
+      .get<ApiResponse<{ sessions: AuthSession[]; totalSessions?: number } | AuthSession[]>>(
+        `${this.apiUrl}/auth/sessions`,
+        { withCredentials: true }
+      )
+      // The API wraps the list: data = { sessions, totalSessions }. Accept a bare array too.
+      .pipe(map(res => (Array.isArray(res.data) ? res.data : res.data?.sessions) ?? []));
   }
 
   revokeSession(sessionId: string): Observable<void> {

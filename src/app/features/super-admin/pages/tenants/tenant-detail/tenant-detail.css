@@ -201,12 +201,16 @@
   }
 }
 
-.radio-row {
+/* Tenant / branch ID with a Copy button. */
+.id-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
-  font-size: var(--fs-base);
-  cursor: pointer;
+}
+
+.id-row .mono {
+  overflow-wrap: anywhere;
 }
 
 .password-row .input {

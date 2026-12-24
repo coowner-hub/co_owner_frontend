@@ -1,12 +1,10 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 
 import { AuthSession } from '../../../../core/models/auth.model';
 import { AuthService } from '../../../../core/services/auth.service';
-import { apiErrorMessage, apiFieldErrors } from '../../../../shared/utils/api-error';
+import { apiErrorMessage } from '../../../../shared/utils/api-error';
 import { formatDateTime, timeAgo } from '../../../../shared/utils/date-format';
-import { STRONG_PASSWORD } from '../../../../shared/utils/password';
 
 /** "Chrome on Windows" from a user-agent string, as far as it can tell. */
 export function deviceName(userAgent: string | null): string {
@@ -39,18 +37,21 @@ export function deviceName(userAgent: string | null): string {
   return os ? `${browser} on ${os}` : browser;
 }
 
-/** The signed-in staff member: profile, password and devices (`/auth/me`, `/auth/sessions`). */
+/**
+ * The signed-in staff member: profile and devices (`/auth/me`, `/auth/sessions`).
+ * No change-password form here on purpose; staff use Forgot password, and a forced
+ * change goes through /auth/change-password.
+ */
 @Component({
   selector: 'app-super-admin-account',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [],
   templateUrl: './account.html',
   styleUrl: './account.css',
 })
 export class Account {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
-  private readonly fb = inject(FormBuilder).nonNullable;
 
   readonly formatDateTime = formatDateTime;
   readonly timeAgo = timeAgo;
@@ -63,15 +64,6 @@ export class Account {
   readonly revoking = signal<string | null>(null);
   readonly signingOutAll = signal(false);
   readonly confirmAll = signal(false);
-
-  readonly passwordForm = this.fb.group({
-    currentPassword: ['', Validators.required],
-    newPassword: ['', [Validators.required, Validators.pattern(STRONG_PASSWORD)]],
-    confirmPassword: ['', Validators.required],
-  });
-  readonly savingPassword = signal(false);
-  readonly passwordErrors = signal<Record<string, string>>({});
-  readonly passwordMessage = signal('');
 
   readonly toast = signal('');
   readonly toastError = signal(false);
@@ -138,41 +130,6 @@ export class Account {
       error: (err) => {
         this.signingOutAll.set(false);
         this.show(apiErrorMessage(err, 'Couldn’t sign out everywhere.'), true);
-      },
-    });
-  }
-
-  mismatch(): boolean {
-    const v = this.passwordForm.getRawValue();
-    return !!v.confirmPassword && v.newPassword !== v.confirmPassword;
-  }
-
-  invalid(name: 'currentPassword' | 'newPassword' | 'confirmPassword'): boolean {
-    const c = this.passwordForm.controls[name];
-    return c.invalid && c.touched;
-  }
-
-  changePassword(): void {
-    if (this.savingPassword()) return;
-    if (this.passwordForm.invalid || this.mismatch()) {
-      this.passwordForm.markAllAsTouched();
-      return;
-    }
-    this.savingPassword.set(true);
-    this.passwordErrors.set({});
-    this.passwordMessage.set('');
-    this.auth.changePassword(this.passwordForm.getRawValue()).subscribe({
-      next: () => {
-        this.savingPassword.set(false);
-        this.auth.completePasswordChange();
-        this.passwordForm.reset();
-        this.passwordMessage.set('Password changed.');
-        this.loadSessions();
-      },
-      error: (err) => {
-        this.savingPassword.set(false);
-        this.passwordErrors.set(apiFieldErrors(err));
-        this.show(apiErrorMessage(err, 'Couldn’t change your password.'), true);
       },
     });
   }

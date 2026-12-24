@@ -120,22 +120,6 @@
       @switch (tab()) {
         <!-- ============ OVERVIEW ============ -->
         @case ('overview') {
-          @if (newPassword(); as password) {
-            <div class="notice warning stack-sm">
-              <span
-                >New temporary password for {{ d.email }}. Share it securely; it won't be shown
-                again.</span
-              >
-              <span class="password-row">
-                <strong class="mono">{{ password }}</strong>
-                <button type="button" class="btn btn-xs" (click)="copy(password)">Copy</button>
-                <button type="button" class="btn btn-xs" (click)="newPassword.set(null)">
-                  Hide
-                </button>
-              </span>
-            </div>
-          }
-
           @if (editing()) {
             <form class="stack" [formGroup]="editForm" (ngSubmit)="saveProfile()" novalidate>
               <h3 class="section-label">Owner</h3>
@@ -267,6 +251,13 @@
             </form>
           } @else {
             <dl class="facts">
+              <div class="wide">
+                <dt>Tenant ID</dt>
+                <dd class="id-row">
+                  <span class="mono">{{ d.id }}</span>
+                  <button type="button" class="btn btn-xs" (click)="copy(d.id)">Copy</button>
+                </dd>
+              </div>
               <div>
                 <dt>Owner</dt>
                 <dd>{{ d.name }}</dd>
@@ -405,76 +396,30 @@
 
           @if (ownerAction(); as action) {
             <div class="confirm-box">
-              @if (action === 'reset') {
-                <p>
-                  Give <strong>{{ d.name }}</strong> ({{ d.email }}) a new temporary password?
-                  They're signed out now and must change it when they next sign in.
-                  @if (d.status !== 'ACTIVE') {
-                    The tenant is suspended, so they can only sign in after you reactivate it.
+              <form [formGroup]="reasonForm" (ngSubmit)="confirmOwner()" novalidate>
+                <label class="field">
+                  <span>{{
+                    action === 'suspend'
+                      ? 'Why are you suspending this tenant?'
+                      : 'Why are you reactivating this tenant?'
+                  }}</span>
+                  <textarea
+                    class="input"
+                    rows="3"
+                    formControlName="reason"
+                    maxlength="500"
+                  ></textarea>
+                  @if (reasonInvalid()) {
+                    <small class="error">Give a reason of at least 5 characters.</small>
                   }
-                </p>
-                <form
-                  class="stack-sm"
-                  [formGroup]="passwordForm"
-                  (ngSubmit)="confirmOwner()"
-                  novalidate
-                >
-                  <label class="radio-row"
-                    ><input type="radio" formControlName="mode" value="generate" /> Generate one for
-                    me</label
-                  >
-                  <label class="radio-row"
-                    ><input type="radio" formControlName="mode" value="custom" /> Set it
-                    myself</label
-                  >
-                  @if (passwordForm.controls.mode.value === 'custom') {
-                    <div class="password-row">
-                      <input
-                        class="input mono"
-                        formControlName="password"
-                        autocomplete="new-password"
-                        maxlength="128"
-                        placeholder="Temporary password"
-                        aria-label="Temporary password"
-                      />
-                      <button type="button" class="btn btn-xs" (click)="suggestPassword()">
-                        Suggest
-                      </button>
-                    </div>
-                    @if (passwordInvalid() && passwordForm.controls.password.touched) {
-                      <small class="error"
-                        >8–128 characters with upper and lower case letters, a number and a
-                        symbol.</small
-                      >
-                    }
+                  @if (action === 'suspend') {
+                    <small class="muted"
+                      >The owner and every manager and employee are signed out and blocked. Branch
+                      statuses stay as they are, so reactivating restores everything.</small
+                    >
                   }
-                </form>
-              } @else {
-                <form [formGroup]="reasonForm" (ngSubmit)="confirmOwner()" novalidate>
-                  <label class="field">
-                    <span>{{
-                      action === 'suspend'
-                        ? 'Why are you suspending this tenant?'
-                        : 'Why are you reactivating this tenant?'
-                    }}</span>
-                    <textarea
-                      class="input"
-                      rows="3"
-                      formControlName="reason"
-                      maxlength="500"
-                    ></textarea>
-                    @if (reasonInvalid()) {
-                      <small class="error">Give a reason of at least 5 characters.</small>
-                    }
-                    @if (action === 'suspend') {
-                      <small class="muted"
-                        >The owner and every manager and employee are signed out and blocked. Branch
-                        statuses stay as they are, so reactivating restores everything.</small
-                      >
-                    }
-                  </label>
-                </form>
-              }
+                </label>
+              </form>
               <div class="row-actions">
                 <button type="button" class="btn btn-sm" (click)="ownerAction.set(null)">
                   Cancel
@@ -487,13 +432,7 @@
                   [disabled]="busy()"
                   (click)="confirmOwner()"
                 >
-                  {{
-                    action === 'reset'
-                      ? 'Reset password'
-                      : action === 'suspend'
-                        ? 'Suspend tenant'
-                        : 'Reactivate'
-                  }}
+                  {{ action === 'suspend' ? 'Suspend tenant' : 'Reactivate' }}
                 </button>
               </div>
             </div>
@@ -657,6 +596,10 @@
                   branchStatusLabels[branch.status]
                 }}</span>
               </header>
+              <p class="muted small id-row">
+                Branch ID <span class="mono">{{ branch.id }}</span>
+                <button type="button" class="btn btn-xs" (click)="copy(branch.id)">Copy</button>
+              </p>
               <p class="muted small">
                 {{ branch.manager?.name ? 'Manager: ' + branch.manager?.name : 'No manager yet' }} ·
                 {{ branch.employeeCount }} employee{{ branch.employeeCount === 1 ? '' : 's' }}
@@ -1356,7 +1299,6 @@
         <button type="button" class="btn btn-sm" [disabled]="exporting()" (click)="exportData()">
           {{ exporting() ? 'Exporting…' : 'Export data' }}
         </button>
-        <button type="button" class="btn btn-sm" (click)="askOwner('reset')">Reset password</button>
         @if (d.status === 'ACTIVE') {
           <button type="button" class="btn btn-sm danger" (click)="askOwner('suspend')">
             Suspend tenant

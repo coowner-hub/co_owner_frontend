@@ -61,8 +61,9 @@ API conventions and decisions that aren't obvious from a single file:
 - **Onboarding** stages (SIGNED_UP → LOGGED_IN → SET_UP → FIRST_BILL → ACTIVE, plus stuck) are computed by the backend, so there is no manual "advance". A nudge returns 409 within 24 h unless `force`.
 - **View as tenant / Sessions**: the read-only panel reloads `GET /super-admin/tenants/{id}`; impersonation starts a 15-minute read-only token with the fixed `VIEW_AS_REASON`.
 - **URL state**: tabbed pages (Billing, Messaging & health) keep the tab in `?tab=`; drawers open from `?payment=<id>`, `?invoice=<id>`, `?new=1` (create tenant; the old `?provision` URL redirects there). Pages link into the audit log pre-filtered with the API's own params (`?action=`, `?adminId=<tenantId>&tenant=<name>`, `?actorId=`, `?search=`). Audit entries shown elsewhere use `features/super-admin/utils/audit-format.ts`.
+- **My account** shows only the profile and signed-in devices (`/auth/sessions` returns `data.sessions`). The user removed its change-password form on purpose; `/auth/change-password` is only used by the forced change-password screen.
 - **Dashboard** endpoints all need `DASHBOARD` ≥ `VIEW`; only `summary` takes the `range` filter.
-- **Endpoints deliberately not called**: `/tenants/{id}/export-data` (the user removed "Download all data"), the legacy `/super-admin/admins/*` and `/business-types` (replaced by `/tenants` and `/industries`), the tenant-app `/support/tickets/*`, and `/webhooks/*` (server-to-server).
+- **Endpoints deliberately not called**: `/tenants/{id}/export-data` (the user removed "Download all data"), `/super-admin/tenants/{id}/reset-password` (super admins don't set tenant passwords; owners use Forgot password), the legacy `/super-admin/admins/*` and `/business-types` (replaced by `/tenants` and `/industries`), the tenant-app `/support/tickets/*`, and `/webhooks/*` (server-to-server).
 
 ### Components
 

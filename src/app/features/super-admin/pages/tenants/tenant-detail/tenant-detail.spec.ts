@@ -69,16 +69,23 @@ describe('TenantDetail', () => {
     expect(component.detail()?.status).toBe('SUSPENDED');
   });
 
-  it('shows the generated password once after a reset', async () => {
+  it('shows the tenant and branch IDs, and offers no password reset', async () => {
     const fixture = await setup();
     const component = fixture.componentInstance;
-    component.askOwner('reset');
-    component.confirmOwner();
-    const req = http.expectOne(`${base}/adm_1/reset-password`);
-    expect(req.request.body).toEqual({});
-    req.flush({ success: true, message: '', data: { temporaryPassword: 'Tmp#Pass1234' } });
+    const text = () => fixture.nativeElement.textContent as string;
+
+    expect(text()).toContain('Tenant ID');
+    expect(text()).toContain('adm_1');
+    // Super admins don't set tenant passwords; owners use "Forgot password".
+    expect(text()).not.toContain('Reset password');
+
+    component.setTab('branches');
+    http
+      .expectOne(`${base}/adm_1/branches`)
+      .flush({ success: true, message: '', data: tenantDetail().branches });
     await fixture.whenStable();
-    expect(fixture.nativeElement.textContent).toContain('Tmp#Pass1234');
+    expect(text()).toContain('Branch ID');
+    expect(text()).toContain('br_1');
   });
 
   it('saves only the profile fields that changed, clearing empty ones to null', async () => {
@@ -401,24 +408,5 @@ describe('TenantDetail', () => {
       .flush({ success: true, message: '', data: {} });
     http.expectOne(`${base}/adm_1/impersonations`).flush({ success: true, message: '', data: [] });
     expect(c.viewAs()).toBeNull();
-  });
-
-  it('resets to a password staff chose, after checking it meets the rule', async () => {
-    const fixture = await setup();
-    const component = fixture.componentInstance;
-    component.askOwner('reset');
-    component.passwordForm.setValue({ mode: 'custom', password: 'weak' });
-    component.confirmOwner();
-    http.expectNone(`${base}/adm_1/reset-password`);
-
-    component.passwordForm.setValue({ mode: 'custom', password: 'Salon#2026x' });
-    component.confirmOwner();
-    const req = http.expectOne(`${base}/adm_1/reset-password`);
-    expect(req.request.body).toEqual({ temporaryPassword: 'Salon#2026x' });
-    // The API may not echo a password we chose; we still show it once.
-    req.flush({ success: true, message: '', data: {} });
-    await fixture.whenStable();
-    expect(component.newPassword()).toBe('Salon#2026x');
-    expect(fixture.nativeElement.textContent).toContain('Salon#2026x');
   });
 });

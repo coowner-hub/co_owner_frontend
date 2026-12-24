@@ -41,8 +41,6 @@ describe('Account', () => {
       sessions: vi.fn(() => of(SESSIONS)),
       revokeSession: vi.fn(() => of(undefined)),
       logoutAll: vi.fn(() => of(undefined)),
-      changePassword: vi.fn(() => of({ success: true, message: 'OK' })),
-      completePasswordChange: vi.fn(),
       clearSession: vi.fn(),
     };
     TestBed.configureTestingModule({
@@ -81,30 +79,10 @@ describe('Account', () => {
     expect(navigate).toHaveBeenCalledWith('/auth/login');
   });
 
-  it('changes the password only when the new one is strong and confirmed', () => {
-    const { fixture, auth } = setup();
-    const c = fixture.componentInstance;
-    c.passwordForm.setValue({
-      currentPassword: 'Old#Pass1',
-      newPassword: 'New#Pass12',
-      confirmPassword: 'nope',
-    });
-    c.changePassword();
-    expect(auth.changePassword).not.toHaveBeenCalled();
-
-    c.passwordForm.setValue({
-      currentPassword: 'Old#Pass1',
-      newPassword: 'New#Pass12',
-      confirmPassword: 'New#Pass12',
-    });
-    c.changePassword();
-    expect(auth.changePassword).toHaveBeenCalledWith({
-      currentPassword: 'Old#Pass1',
-      newPassword: 'New#Pass12',
-      confirmPassword: 'New#Pass12',
-    });
-    expect(auth.completePasswordChange).toHaveBeenCalled();
-    expect(c.passwordMessage()).toBe('Password changed.');
+  it('has no change-password form', () => {
+    const { fixture } = setup();
+    expect(fixture.nativeElement.textContent).not.toContain('Change password');
+    expect(fixture.nativeElement.querySelector('input[type="password"]')).toBeNull();
   });
 
   it('names devices from their user agent', () => {
