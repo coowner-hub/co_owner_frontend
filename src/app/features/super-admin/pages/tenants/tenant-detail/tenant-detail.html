@@ -294,19 +294,20 @@
               }
               <div>
                 <dt>Joined</dt>
-                <dd>
-                  {{ formatDate(d.createdAt ?? row()?.createdAt)
-                  }}{{ d.createdBy?.name ? ' by ' + d.createdBy?.name : '' }}
-                </dd>
+                <dd>{{ formatDate(d.createdAt ?? row()?.createdAt) }}</dd>
               </div>
               <div>
-                <dt>Password</dt>
-                <dd>
-                  {{
-                    (d.mustChangePassword ?? row()?.mustChangePassword)
-                      ? 'Temporary, not changed yet'
-                      : 'Set'
-                  }}
+                <dt>Created by</dt>
+                <dd class="id-row">
+                  <span>{{ d.createdBy?.name || '—' }}</span>
+                  @if (d.createdBy?.id; as creatorId) {
+                    <a
+                      class="link-btn small"
+                      routerLink="/super-admin/audit"
+                      [queryParams]="{ actorId: creatorId }"
+                      >Their actions</a
+                    >
+                  }
                 </dd>
               </div>
               <div>
@@ -316,6 +317,16 @@
               <div>
                 <dt>Last active</dt>
                 <dd>{{ timeAgo(d.lastActiveAt ?? row()?.lastActiveAt) }}</dd>
+              </div>
+              <div class="wide">
+                <dt>Password</dt>
+                <dd>
+                  {{
+                    (d.mustChangePassword ?? row()?.mustChangePassword)
+                      ? 'Temporary, not changed yet'
+                      : 'Set'
+                  }}
+                </dd>
               </div>
             </dl>
             @if (canEdit) {

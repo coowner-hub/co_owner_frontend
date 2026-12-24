@@ -39,18 +39,23 @@
             [value]="industry()" (change)="setIndustry($any($event.target).value)">
       <option value="">All industries</option>
       @for (option of industries(); track option.code) {
-        <option [value]="option.code">{{ option.name }}</option>
+        <option [value]="option.code" [selected]="option.code === industry()">{{ option.name }}</option>
       }
     </select>
     <select class="select select-sm" aria-label="Filter by plan" [class.filter-on]="planCode()"
             [value]="planCode()" (change)="setPlan($any($event.target).value)">
       <option value="">All plans</option>
       @for (option of plans(); track option.code) {
-        <option [value]="option.code">{{ option.name }}</option>
+        <option [value]="option.code" [selected]="option.code === planCode()">{{ option.name }}</option>
       }
     </select>
-    <input class="input input-sm city" type="search" placeholder="City" maxlength="100" aria-label="Filter by city"
-           [class.filter-on]="city().trim()" [value]="city()" (input)="onCity($any($event.target).value)" />
+    <select class="select select-sm" aria-label="Filter by city" [class.filter-on]="city()"
+            [value]="city()" (change)="setCity($any($event.target).value)">
+      <option value="">All cities</option>
+      @for (option of cities(); track option) {
+        <option [value]="option" [selected]="option === city()">{{ option }}</option>
+      }
+    </select>
     <select class="select select-sm" aria-label="Sort" [value]="sort()" (change)="setSort($any($event.target).value)">
       @for (option of sorts; track option.key) {
         <option [value]="option.key" [selected]="option.key === sort()">{{ option.label }}</option>

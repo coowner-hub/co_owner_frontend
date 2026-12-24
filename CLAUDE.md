@@ -57,6 +57,7 @@ API conventions and decisions that aren't obvious from a single file:
 - **Money** arrives as decimal strings: use `toAmount()` / `formatMoney()` from `shared/utils/money.ts`.
 - **Subscriptions belong to branches**, not tenants: plan changes, renewals, trial extensions and cancellations go through `TenantsService` per branch (renewals and conversions via the tenant page's `SubscriptionDialog`).
 - **No bulk endpoints**: the Tenants bulk bar (`TenantBulk`) calls the per-tenant endpoint for each selected tenant, three at a time, and keeps failures selected. Bulk CSV export is one `/tenants/export?search=<owner email>` per tenant joined with `joinCsv()`.
+- **Tenants City filter** is a dropdown, but the API has no city list. `loadCities()` pages through `/super-admin/tenants` (`limit=100`, up to 10 pages) and keeps the distinct cities. It reloads on `reloadAll()`. Specs tell those requests apart from the main list by `limit=100`.
 - **Delete tenant** is `DELETE /super-admin/tenants/{id}` with `{ confirmBusinessName, reason }` (reason ≥ 10 chars); `ApiService.delete()` takes an optional body for this.
 - **Onboarding** stages (SIGNED_UP → LOGGED_IN → SET_UP → FIRST_BILL → ACTIVE, plus stuck) are computed by the backend, so there is no manual "advance". A nudge returns 409 within 24 h unless `force`.
 - **View as tenant / Sessions**: the read-only panel reloads `GET /super-admin/tenants/{id}`; impersonation starts a 15-minute read-only token with the fixed `VIEW_AS_REASON`.

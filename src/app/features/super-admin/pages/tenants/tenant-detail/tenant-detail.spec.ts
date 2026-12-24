@@ -69,6 +69,29 @@ describe('TenantDetail', () => {
     expect(component.detail()?.status).toBe('SUSPENDED');
   });
 
+  it('shows who created the tenant, linked to their actions in the audit log', async () => {
+    const fixture = await setup(
+      tenantDetail({ createdBy: { id: 'stf_9', name: 'Ko Owner Super Admin' } }),
+    );
+    const facts = [...fixture.nativeElement.querySelectorAll('.facts > div')] as HTMLElement[];
+    const createdBy = facts.find(
+      (f) => f.querySelector('dt')?.textContent?.trim() === 'Created by',
+    );
+    expect(createdBy?.textContent).toContain('Ko Owner Super Admin');
+    const link = createdBy?.querySelector('a') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/super-admin/audit?actorId=stf_9');
+  });
+
+  it('shows a dash when the API names no creator', async () => {
+    const fixture = await setup(tenantDetail({ createdBy: null }));
+    const facts = [...fixture.nativeElement.querySelectorAll('.facts > div')] as HTMLElement[];
+    const createdBy = facts.find(
+      (f) => f.querySelector('dt')?.textContent?.trim() === 'Created by',
+    );
+    expect(createdBy?.querySelector('dd')?.textContent?.trim()).toBe('—');
+    expect(createdBy?.querySelector('a')).toBeNull();
+  });
+
   it('shows the tenant and branch IDs, and offers no password reset', async () => {
     const fixture = await setup();
     const component = fixture.componentInstance;

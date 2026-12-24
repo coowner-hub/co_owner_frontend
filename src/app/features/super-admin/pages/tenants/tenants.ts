@@ -1,6 +1,6 @@
 import { Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { concatMap, from, map, toArray } from 'rxjs';
+import { EMPTY, concatMap, expand, from, map, reduce, toArray } from 'rxjs';
 
 import { PaginationMeta } from '../../../../core/models/api.model';
 import { AuthService } from '../../../../core/services/auth.service';
@@ -25,6 +25,19 @@ import { CreatedTenant, TenantCreate } from './tenant-create/tenant-create';
 import { Notice, TenantDetail } from './tenant-detail/tenant-detail';
 
 const PAGE_SIZE = 20;
+/** The API has no city list, so the City filter is built from the tenants themselves. */
+const CITY_PAGE_SIZE = 100;
+const CITY_MAX_PAGES = 10;
+
+/** Distinct city names, case-insensitively, sorted A–Z. */
+export function distinctCities(rows: { city?: string | null }[]): string[] {
+  const byKey = new Map<string, string>();
+  for (const row of rows) {
+    const city = row.city?.trim();
+    if (city && !byKey.has(city.toLowerCase())) byKey.set(city.toLowerCase(), city);
+  }
+  return [...byKey.values()].sort((a, b) => a.localeCompare(b));
+}
 
 type Tab = 'all' | 'active' | 'suspended' | SubscriptionState;
 type Sort = 'newest' | 'oldest' | 'name' | 'business' | 'active';
@@ -95,6 +108,8 @@ export class Tenants {
   readonly industry = signal('');
   readonly planCode = signal('');
   readonly city = signal('');
+  /** Options for the City filter. */
+  readonly cities = signal<string[]>([]);
   readonly sort = signal<Sort>('newest');
   readonly page = signal(1);
   readonly exporting = signal(false);
@@ -106,7 +121,7 @@ export class Tenants {
       !!this.search().trim() ||
       !!this.industry() ||
       !!this.planCode() ||
-      !!this.city().trim(),
+      !!this.city(),
   );
 
   readonly tabs = computed(() => {
@@ -140,6 +155,7 @@ export class Tenants {
   constructor() {
     this.load();
     this.loadSummary();
+    this.loadCities();
     this.plansApi.list(true).subscribe({
       next: (plans) => this.plans.set(plans),
       error: () => this.plans.set([]),
@@ -160,8 +176,33 @@ export class Tenants {
       search: this.search().trim(),
       industry: this.industry(),
       planCode: this.planCode(),
-      city: this.city().trim(),
+      city: this.city(),
     };
+  }
+
+  /**
+   * Every tenant's city, for the City filter: pages through the list 100 at a time
+   * (up to 1,000 tenants) and keeps the distinct names.
+   */
+  loadCities(): void {
+    const fetch = (page: number) =>
+      this.tenantsApi.list({
+        page,
+        limit: CITY_PAGE_SIZE,
+        sortBy: 'createdAt',
+        sortOrder: 'DESC',
+      });
+    fetch(1)
+      .pipe(
+        expand(({ meta }) =>
+          meta?.hasNextPage && meta.page < CITY_MAX_PAGES ? fetch(meta.page + 1) : EMPTY,
+        ),
+        reduce((rows, { data }) => rows.concat(data), [] as TenantRow[]),
+      )
+      .subscribe({
+        next: (rows) => this.cities.set(distinctCities(rows)),
+        error: () => this.cities.set([]),
+      });
   }
 
   load(): void {
@@ -201,10 +242,9 @@ export class Tenants {
     this.searchTimer = setTimeout(() => this.applyFilters(), 300);
   }
 
-  onCity(value: string): void {
+  setCity(value: string): void {
     this.city.set(value);
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => this.applyFilters(), 300);
+    this.applyFilters();
   }
 
   setIndustry(value: string): void {
@@ -354,6 +394,8 @@ export class Tenants {
   reloadAll(): void {
     this.load();
     this.loadSummary();
+    // A new tenant or an edited profile can add a city.
+    this.loadCities();
   }
 
   @HostListener('document:keydown.escape')

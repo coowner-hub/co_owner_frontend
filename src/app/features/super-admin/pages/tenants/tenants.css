@@ -1,10 +1,5 @@
 /* ---------- Toolbar & table ---------- */
 
-.toolbar .city {
-  width: 140px;
-  height: 34px;
-}
-
 .clickable {
   cursor: pointer;
 }
