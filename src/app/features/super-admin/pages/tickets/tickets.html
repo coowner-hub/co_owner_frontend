@@ -11,13 +11,13 @@
         <select class="select select-sm" [value]="priority()" (change)="setFilter('priority', $any($event.target).value)" aria-label="Priority">
           <option value="">All priorities</option>
           @for (option of priorities; track option) {
-            <option [value]="option">{{ priorityLabels[option] }}</option>
+            <option [value]="option" [selected]="option === priority()">{{ priorityLabels[option] }}</option>
           }
         </select>
         <select class="select select-sm" [value]="category()" (change)="setFilter('category', $any($event.target).value)" aria-label="Category">
           <option value="">All categories</option>
           @for (option of categories; track option) {
-            <option [value]="option">{{ categoryLabels[option] }}</option>
+            <option [value]="option" [selected]="option === category()">{{ categoryLabels[option] }}</option>
           }
         </select>
         @if (canEdit) {
@@ -237,9 +237,9 @@
                 </label>
                 <div>
                   @if (!replyForm.controls.isInternal.value && ticket.status !== 'SOLVED') {
-                    <button type="button" class="btn btn-sm" [disabled]="!replyForm.controls.body.value.trim() || saving()" (click)="sendReply(true)">Send &amp; solve</button>
+                    <button type="button" class="btn btn-sm" [disabled]="replyForm.controls.body.value.trim().length < 2 || saving()" (click)="sendReply(true)">Send &amp; solve</button>
                   }
-                  <button type="submit" class="btn btn-sm btn-dark" [disabled]="!replyForm.controls.body.value.trim() || saving()">
+                  <button type="submit" class="btn btn-sm btn-dark" [disabled]="replyForm.controls.body.value.trim().length < 2 || saving()">
                     {{ replyForm.controls.isInternal.value ? 'Add note' : 'Send reply' }}
                   </button>
                 </div>
@@ -298,12 +298,14 @@
       <label class="field">
         <span>Subject</span>
         <input class="input" formControlName="subject" maxlength="200" placeholder="e.g. Cannot print bill on 58 mm printer" />
-        @if (showError('subject')) { <small class="error">Enter a subject.</small> }
+        @if (showError('subject')) { <small class="error">Enter a subject of at least 5 characters.</small> }
+        @else if (createErrors()['subject']) { <small class="error">{{ createErrors()['subject'] }}</small> }
       </label>
       <label class="field">
         <span>What happened</span>
         <textarea class="input" rows="5" formControlName="body" maxlength="5000"></textarea>
-        @if (showError('body')) { <small class="error">Describe the request.</small> }
+        @if (showError('body')) { <small class="error">Describe the request in at least 2 characters.</small> }
+        @else if (createErrors()['body']) { <small class="error">{{ createErrors()['body'] }}</small> }
       </label>
       <div class="form-row">
         <label class="field">
@@ -332,13 +334,14 @@
           }
         </select>
       </label>
-      @if (createErrors()['form']) {
-        <p class="notice danger">{{ createErrors()['form'] }}</p>
-      }
     </form>
 
     <footer class="drawer-foot">
-      <span class="spacer"></span>
+      @if (createErrors()['form']) {
+        <p class="notice danger spacer" role="alert">{{ createErrors()['form'] }}</p>
+      } @else {
+        <span class="spacer"></span>
+      }
       <button type="button" class="btn btn-sm" (click)="closeCreate()">Cancel</button>
       <button type="submit" form="new-ticket" class="btn btn-sm btn-primary" [disabled]="saving()">Log ticket</button>
     </footer>

@@ -258,14 +258,15 @@ export class Tickets {
   // ---------- Reply ----------
 
   readonly replyForm = this.fb.group({
-    body: ['', [Validators.required, Validators.maxLength(5000)]],
+    // Same limits as POST /super-admin/tickets/{id}/messages.
+    body: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(5000)]],
     isInternal: [false],
   });
 
   sendReply(solve = false): void {
     const ticket = this.selected();
     const { body, isInternal } = this.replyForm.getRawValue();
-    if (!ticket || !body.trim() || this.saving()) return;
+    if (!ticket || body.trim().length < 2 || this.saving()) return;
     this.saving.set(true);
     this.api
       .reply(ticket.id, {
@@ -300,8 +301,9 @@ export class Tickets {
 
   readonly createForm = this.fb.group({
     adminId: ['', Validators.required],
-    subject: ['', [Validators.required, Validators.maxLength(200)]],
-    body: ['', [Validators.required, Validators.maxLength(5000)]],
+    // Same limits as POST /super-admin/tickets: the API rejects shorter text with a 400.
+    subject: ['', [Validators.required, Validators.minLength(5), Validators.maxLength(200)]],
+    body: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(5000)]],
     category: ['TECHNICAL' as TicketCategory],
     priority: ['NORMAL' as TicketPriority],
     assigneeId: [''],

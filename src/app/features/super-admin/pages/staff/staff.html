@@ -29,14 +29,14 @@
                 (change)="setRoleFilter($any($event.target).value)">
           <option value="">All roles</option>
           @for (role of roleOptions; track role) {
-            <option [value]="role">{{ roleLabels[role] }}</option>
+            <option [value]="role" [selected]="role === roleFilter()">{{ roleLabels[role] }}</option>
           }
         </select>
         <select class="select select-sm" aria-label="Filter by status" [value]="statusFilter()"
                 (change)="setStatusFilter($any($event.target).value)">
           <option value="">All statuses</option>
           @for (status of statusOptions; track status) {
-            <option [value]="status">{{ statusLabels[status] }}</option>
+            <option [value]="status" [selected]="status === statusFilter()">{{ statusLabels[status] }}</option>
           }
         </select>
       </div>

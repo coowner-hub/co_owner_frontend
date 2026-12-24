@@ -113,7 +113,7 @@ export class AuthService {
     this.accessToken = response.data.accessToken;
 
     if (response.data.user) {
-      this.currentUserSubject.next(response.data.user);
+      this.currentUserSubject.next(this.keepPasswordFlag(response.data.user));
     }
   }
 
@@ -231,11 +231,22 @@ export class AuthService {
         map(res => {
           const current = this.currentUser;
           if (!current || !res.data?.user) return current;
-          const user = { ...current, ...res.data.user } as AuthUser;
+          const user = this.keepPasswordFlag({ ...current, ...res.data.user } as AuthUser);
           this.currentUserSubject.next(user);
           return user;
         })
       );
+  }
+
+  /**
+   * The login response's `mustChangePassword: true` decides whether the change-password
+   * screen is shown. A later /auth/me or /auth/refresh reply must not clear it: only a
+   * successful password change does (completePasswordChange).
+   */
+  private keepPasswordFlag(user: AuthUser): AuthUser {
+    return this.currentUser?.mustChangePassword && user.id === this.currentUser.id
+      ? { ...user, mustChangePassword: true }
+      : user;
   }
 
   /**

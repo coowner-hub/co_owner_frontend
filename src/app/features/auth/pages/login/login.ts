@@ -5,6 +5,7 @@ import { TimeoutError, finalize, timeout } from 'rxjs';
 
 import { AuthService } from '../../../../core/services/auth.service';
 import { AuthShowcase } from '../../components/auth-showcase/auth-showcase';
+import { apiErrorMessage } from '../../../../shared/utils/api-error';
 
 /** Give up on a stalled login request instead of spinning forever. */
 const LOGIN_TIMEOUT_MS = 15000;
@@ -80,10 +81,12 @@ export class Login {
           if (error instanceof TimeoutError) {
             this.errorMessage.set('The server is taking too long to respond. Please try again.');
           } else if (error?.status === 0) {
-            this.errorMessage.set('Unable to reach the server. Check your connection and try again.');
+            this.errorMessage.set(
+              'Unable to reach the server. Check your connection and try again.',
+            );
           } else {
             this.errorMessage.set(
-              error?.error?.message || 'Unable to login. Please check your credentials.',
+              apiErrorMessage(error, 'Unable to login. Please check your credentials.'),
             );
           }
         },

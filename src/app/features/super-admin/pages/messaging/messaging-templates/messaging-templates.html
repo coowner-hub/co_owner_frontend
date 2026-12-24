@@ -181,13 +181,14 @@
         </div>
       }
 
-      @if (formErrors()['form']) {
-        <p class="notice danger">{{ formErrors()['form'] }}</p>
-      }
     </form>
 
     <footer class="drawer-foot">
-      <span class="spacer"></span>
+      @if (formErrors()['form']) {
+        <p class="notice danger spacer" role="alert">{{ formErrors()['form'] }}</p>
+      } @else {
+        <span class="spacer"></span>
+      }
       <button type="button" class="btn btn-sm" (click)="close()">Cancel</button>
       <button type="submit" form="template-form" class="btn btn-sm btn-primary" [disabled]="saving()">
         {{ e.mode === 'create' ? 'Save draft' : 'Save' }}

@@ -11,7 +11,7 @@
       @if (canView) {
         <select class="select select-sm" aria-label="Compare key figures over" [value]="range()" (change)="setRange($any($event.target).value)">
           @for (option of ranges; track option) {
-            <option [value]="option">{{ rangeLabels[option] }}</option>
+            <option [value]="option" [selected]="option === range()">{{ rangeLabels[option] }}</option>
           }
         </select>
       }

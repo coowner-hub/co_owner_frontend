@@ -1,24 +1,21 @@
-
-import { Component, inject } from '@angular/core';
-
+import { Component, inject, signal } from '@angular/core';
 import {
+  AbstractControl,
   FormBuilder,
   ReactiveFormsModule,
+  ValidationErrors,
   Validators,
-  AbstractControl,
-  ValidationErrors
 } from '@angular/forms';
-
 import { Router } from '@angular/router';
-
-import { finalize } from 'rxjs';
+import { TimeoutError, finalize, timeout } from 'rxjs';
 
 import { AuthService } from '../../../../core/services/auth.service';
+import { apiErrorMessage } from '../../../../shared/utils/api-error';
+import { STRONG_PASSWORD } from '../../../../shared/utils/password';
 
-function passwordMatchValidator(
-  control: AbstractControl
-): ValidationErrors | null {
+const REQUEST_TIMEOUT_MS = 15000;
 
+function passwordMatchValidator(control: AbstractControl): ValidationErrors | null {
   const password = control.get('newPassword')?.value;
   const confirmPassword = control.get('confirmPassword')?.value;
 
@@ -26,116 +23,91 @@ function passwordMatchValidator(
     return null;
   }
 
-  return password === confirmPassword
-    ? null
-    : { passwordMismatch: true };
+  return password === confirmPassword ? null : { passwordMismatch: true };
 }
+
+type PasswordField = 'current' | 'new' | 'confirm';
 
 @Component({
   selector: 'app-change-password',
   standalone: true,
   imports: [ReactiveFormsModule],
   templateUrl: './change-password.html',
-  styleUrl: './change-password.css'
+  styleUrl: './change-password.css',
 })
 export class ChangePassword {
-
   private fb = inject(FormBuilder);
   private authService = inject(AuthService);
   private router = inject(Router);
 
-  loading = false;
-  showCurrentPassword = false;
-  showNewPassword = false;
-  showConfirmPassword = false;
+  // Signals: the app is zoneless, so state changed in HTTP callbacks must be a signal.
+  readonly loading = signal(false);
+  readonly showCurrentPassword = signal(false);
+  readonly showNewPassword = signal(false);
+  readonly showConfirmPassword = signal(false);
+  readonly errorMessage = signal('');
+  readonly successMessage = signal('');
 
-  errorMessage = '';
-  successMessage = '';
+  passwordForm = this.fb.nonNullable.group(
+    {
+      currentPassword: ['', [Validators.required]],
+      // Same rule as the API: 8–128 characters with upper, lower, digit and symbol.
+      newPassword: [
+        '',
+        [
+          Validators.required,
+          Validators.minLength(8),
+          Validators.maxLength(128),
+          Validators.pattern(STRONG_PASSWORD),
+        ],
+      ],
+      confirmPassword: ['', [Validators.required]],
+    },
+    { validators: passwordMatchValidator },
+  );
 
-  passwordForm = this.fb.nonNullable.group({
-
-    currentPassword: [
-      '',
-      [Validators.required]
-    ],
-
-    newPassword: [
-      '',
-      [
-        Validators.required,
-        Validators.minLength(8),
-        Validators.pattern(
-          /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/
-        )
-      ]
-    ],
-
-    confirmPassword: [
-      '',
-      [Validators.required]
-    ]
-
-  }, {
-    validators: passwordMatchValidator
-  });
-
-  toggleVisibility(field: string): void {
-
-    if (field === 'current') {
-      this.showCurrentPassword = !this.showCurrentPassword;
-    }
-
-    if (field === 'new') {
-      this.showNewPassword = !this.showNewPassword;
-    }
-
-    if (field === 'confirm') {
-      this.showConfirmPassword = !this.showConfirmPassword;
-    }
+  toggleVisibility(field: PasswordField): void {
+    const visible = {
+      current: this.showCurrentPassword,
+      new: this.showNewPassword,
+      confirm: this.showConfirmPassword,
+    }[field];
+    visible.update((value) => !value);
   }
 
   submit(): void {
-
-    if (this.passwordForm.invalid || this.loading) {
+    if (this.passwordForm.invalid || this.loading()) {
       this.passwordForm.markAllAsTouched();
       return;
     }
 
-    this.loading = true;
-    this.errorMessage = '';
-    this.successMessage = '';
+    this.loading.set(true);
+    this.errorMessage.set('');
+    this.successMessage.set('');
 
-    const payload = this.passwordForm.getRawValue();
-
-    this.authService.changePassword(payload)
+    this.authService
+      .changePassword(this.passwordForm.getRawValue())
       .pipe(
-        finalize(() => {
-          this.loading = false;
-        })
+        timeout(REQUEST_TIMEOUT_MS),
+        finalize(() => this.loading.set(false)),
       )
       .subscribe({
-
-        next: response => {
-
+        next: (response) => {
           if (!response.success) {
-            this.errorMessage = response.message;
+            this.errorMessage.set(response.message);
             return;
           }
 
           this.authService.completePasswordChange();
-
-          this.successMessage =
-            'Password updated successfully.';
+          this.successMessage.set('Password updated successfully.');
 
           const role = this.authService.currentUser?.role;
-
           const routes: Record<string, string> = {
             SUPER_ADMIN: '/super-admin/dashboard',
             ADMIN: '/admin/dashboard',
             MANAGER: '/manager/dashboard',
-            EMPLOYEE: '/employee/dashboard'
+            EMPLOYEE: '/employee/dashboard',
           };
-
           const destination = role ? routes[role] : null;
 
           if (!destination) {
@@ -146,13 +118,13 @@ export class ChangePassword {
 
           this.router.navigateByUrl(destination);
         },
-
-        error: error => {
-
-          this.errorMessage =
-            error.error?.message ||
-            'Unable to update password. Please try again.';
-        }
+        error: (error) => {
+          this.errorMessage.set(
+            error instanceof TimeoutError
+              ? 'The server is taking too long to respond. Please try again.'
+              : apiErrorMessage(error, 'Unable to update password. Please try again.'),
+          );
+        },
       });
   }
 }
