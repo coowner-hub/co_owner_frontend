@@ -15,6 +15,7 @@ import {
   PaymentStatus,
   PlanQuote,
   RenewRequest,
+  TenantCity,
   TenantDetail,
   TenantListQuery,
   TenantNote,
@@ -44,6 +45,14 @@ export class TenantsService {
 
   summary(): Observable<TenantSummary> {
     return this.api.get<TenantSummary>(`${this.base}/summary`);
+  }
+
+  /**
+   * Cities that have tenants, for the City filter. Pass `city` back to `list()` as is;
+   * the API merges spellings that differ only in case or spacing.
+   */
+  cities(search = ''): Observable<TenantCity[]> {
+    return this.api.get<TenantCity[]>(`${this.base}/cities`, { search });
   }
 
   /** CSV with the list's filters (at most 10,000 rows). */

@@ -6,7 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PaginationMeta } from '../../../../core/models/api.model';
 import { AuthService } from '../../../../core/services/auth.service';
 import { apiErrorMessage } from '../../../../shared/utils/api-error';
-import { formatDate, formatDateTime, timeAgo } from '../../../../shared/utils/date-format';
+import { formatDateTime, timeAgo } from '../../../../shared/utils/date-format';
 import { Industry } from '../../models/industry.model';
 import {
   NudgeChannel,
@@ -57,7 +57,6 @@ export class Onboarding {
   readonly stageHints = ONBOARDING_STAGE_HINTS;
   readonly ranges = ONBOARDING_RANGES;
   readonly rangeLabels = ONBOARDING_RANGE_LABELS;
-  readonly formatDate = formatDate;
   readonly formatDateTime = formatDateTime;
   readonly timeAgo = timeAgo;
 

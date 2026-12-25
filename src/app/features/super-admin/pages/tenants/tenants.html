@@ -52,8 +52,8 @@
     <select class="select select-sm" aria-label="Filter by city" [class.filter-on]="city()"
             [value]="city()" (change)="setCity($any($event.target).value)">
       <option value="">All cities</option>
-      @for (option of cities(); track option) {
-        <option [value]="option" [selected]="option === city()">{{ option }}</option>
+      @for (option of cities(); track option.city) {
+        <option [value]="option.city" [selected]="option.city === city()">{{ cityLabel(option) }}</option>
       }
     </select>
     <select class="select select-sm" aria-label="Sort" [value]="sort()" (change)="setSort($any($event.target).value)">

@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/services/auth.service';
+import { TenantCity } from '../../models/tenant.model';
 import { META, tenantDetail, tenantRow } from './tenant-fixtures';
 import { Tenants, joinCsv } from './tenants';
 import { TenantBulk } from './tenant-bulk/tenant-bulk';
@@ -37,24 +38,16 @@ describe('Tenants', () => {
     return fixture;
   }
 
-  /** The City filter's option load: the list, 100 at a time. */
-  const isCityLoad = (r: { url: string; params: { get(name: string): string | null } }) =>
-    r.url === base && r.params.get('limit') === '100';
-
-  function flushCities(rows = [tenantRow()]) {
-    for (const req of http.match(isCityLoad)) {
-      req.flush({
-        success: true,
-        message: '',
-        data: rows,
-        meta: { ...META, totalRecords: rows.length },
-      });
+  /** The City filter's options: `GET /super-admin/tenants/cities`. */
+  function flushCities(cities: TenantCity[] = []) {
+    for (const req of http.match(`${base}/cities`)) {
+      req.flush({ success: true, message: '', data: cities });
     }
   }
 
   function flushList(rows = [tenantRow()]) {
     flushCities();
-    const req = http.expectOne((r) => r.url === base && !isCityLoad(r));
+    const req = http.expectOne((r) => r.url === base);
     req.flush({
       success: true,
       message: '',
@@ -127,32 +120,30 @@ describe('Tenants', () => {
     expect(req.request.params.get('page')).toBe('1');
   });
 
-  it('offers each tenant city once in the City filter, and filters by the chosen one', () => {
+  it('fills the City filter from /tenants/cities and filters the list by the chosen city', () => {
     const fixture = setup();
     flushCities([
-      tenantRow({ id: 'adm_1', city: 'Pune' }),
-      tenantRow({ id: 'adm_2', city: ' pune ' }),
-      tenantRow({ id: 'adm_3', city: 'Bengaluru' }),
-      tenantRow({ id: 'adm_4', city: null }),
+      { city: 'Hyderabad', state: 'Telangana', tenantCount: 12 },
+      { city: 'Pune', state: null, tenantCount: 3 },
     ]);
     flushList();
     flushSummary();
     fixture.detectChanges();
     const page = fixture.componentInstance;
-    expect(page.cities()).toEqual(['Bengaluru', 'Pune']);
 
     const select = fixture.nativeElement.querySelector(
       'select[aria-label="Filter by city"]',
     ) as HTMLSelectElement;
     expect([...select.options].map((o) => o.textContent?.trim())).toEqual([
       'All cities',
-      'Bengaluru',
-      'Pune',
+      'Hyderabad, Telangana (12)',
+      'Pune (3)',
     ]);
+    expect([...select.options].map((o) => o.value)).toEqual(['', 'Hyderabad', 'Pune']);
 
-    page.setCity('Pune');
+    page.setCity('Hyderabad');
     const req = flushList();
-    expect(req.request.params.get('city')).toBe('Pune');
+    expect(req.request.params.get('city')).toBe('Hyderabad');
   });
 
   it('exports with the current filters', () => {

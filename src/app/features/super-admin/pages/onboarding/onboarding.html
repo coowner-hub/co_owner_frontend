@@ -225,31 +225,6 @@
         <p class="notice"><strong>Next step:</strong> {{ item.nextStep }}</p>
       }
 
-      <!-- Milestones -->
-      <h3>Milestones</h3>
-      <ol class="timeline">
-        @for (stage of stages; track stage; let i = $index) {
-          @let current = stageIndex(item.stage);
-          <li [class.done]="i <= current" [class.next]="i === current + 1" [class.late]="i === current + 1 && item.stuck">
-            <span class="dot"></span>
-            <div>
-              <strong>{{ stageLabels[stage] }}</strong>
-              <small>
-                @if (stage === 'FIRST_BILL' && c.firstBillAt) {
-                  {{ formatDate(c.firstBillAt) }}
-                } @else if (i <= current) {
-                  Done
-                } @else if (i === current + 1) {
-                  {{ stageHints[stage] }}
-                } @else {
-                  Not yet
-                }
-              </small>
-            </div>
-          </li>
-        }
-      </ol>
-
       <!-- Setup checklist (read from the tenant's data) -->
       <h3>Setup</h3>
       <ul class="checklist">

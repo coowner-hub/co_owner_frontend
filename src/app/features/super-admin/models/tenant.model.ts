@@ -33,6 +33,13 @@ export interface TenantRow {
   pendingPayments: number;
 }
 
+/** `GET /super-admin/tenants/cities`: a city that has tenants, most tenants first. */
+export interface TenantCity {
+  city: string;
+  state: string | null;
+  tenantCount: number;
+}
+
 export interface TenantListQuery {
   /** Owner name, business name, email or phone. */
   search?: string;

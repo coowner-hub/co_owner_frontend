@@ -1,6 +1,6 @@
 import { Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { EMPTY, concatMap, expand, from, map, reduce, toArray } from 'rxjs';
+import { concatMap, from, map, toArray } from 'rxjs';
 
 import { PaginationMeta } from '../../../../core/models/api.model';
 import { AuthService } from '../../../../core/services/auth.service';
@@ -13,6 +13,7 @@ import { Plan } from '../../models/plan.model';
 import {
   SUBSCRIPTION_STATE_LABELS,
   SubscriptionState,
+  TenantCity,
   TenantListQuery,
   TenantRow,
   TenantSummary,
@@ -25,19 +26,6 @@ import { CreatedTenant, TenantCreate } from './tenant-create/tenant-create';
 import { Notice, TenantDetail } from './tenant-detail/tenant-detail';
 
 const PAGE_SIZE = 20;
-/** The API has no city list, so the City filter is built from the tenants themselves. */
-const CITY_PAGE_SIZE = 100;
-const CITY_MAX_PAGES = 10;
-
-/** Distinct city names, case-insensitively, sorted A–Z. */
-export function distinctCities(rows: { city?: string | null }[]): string[] {
-  const byKey = new Map<string, string>();
-  for (const row of rows) {
-    const city = row.city?.trim();
-    if (city && !byKey.has(city.toLowerCase())) byKey.set(city.toLowerCase(), city);
-  }
-  return [...byKey.values()].sort((a, b) => a.localeCompare(b));
-}
 
 type Tab = 'all' | 'active' | 'suspended' | SubscriptionState;
 type Sort = 'newest' | 'oldest' | 'name' | 'business' | 'active';
@@ -108,8 +96,8 @@ export class Tenants {
   readonly industry = signal('');
   readonly planCode = signal('');
   readonly city = signal('');
-  /** Options for the City filter. */
-  readonly cities = signal<string[]>([]);
+  /** Options for the City filter, from `/tenants/cities` (most tenants first). */
+  readonly cities = signal<TenantCity[]>([]);
   readonly sort = signal<Sort>('newest');
   readonly page = signal(1);
   readonly exporting = signal(false);
@@ -180,29 +168,18 @@ export class Tenants {
     };
   }
 
-  /**
-   * Every tenant's city, for the City filter: pages through the list 100 at a time
-   * (up to 1,000 tenants) and keeps the distinct names.
-   */
+  /** The City filter's options: every city that has tenants. */
   loadCities(): void {
-    const fetch = (page: number) =>
-      this.tenantsApi.list({
-        page,
-        limit: CITY_PAGE_SIZE,
-        sortBy: 'createdAt',
-        sortOrder: 'DESC',
-      });
-    fetch(1)
-      .pipe(
-        expand(({ meta }) =>
-          meta?.hasNextPage && meta.page < CITY_MAX_PAGES ? fetch(meta.page + 1) : EMPTY,
-        ),
-        reduce((rows, { data }) => rows.concat(data), [] as TenantRow[]),
-      )
-      .subscribe({
-        next: (rows) => this.cities.set(distinctCities(rows)),
-        error: () => this.cities.set([]),
-      });
+    this.tenantsApi.cities().subscribe({
+      next: (cities) => this.cities.set(Array.isArray(cities) ? cities : []),
+      error: () => this.cities.set([]),
+    });
+  }
+
+  /** "Hyderabad, Telangana (12)" */
+  cityLabel(option: TenantCity): string {
+    const place = option.state ? `${option.city}, ${option.state}` : option.city;
+    return `${place} (${option.tenantCount})`;
   }
 
   load(): void {
