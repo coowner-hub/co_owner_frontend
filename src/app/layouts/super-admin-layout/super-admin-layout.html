@@ -2,7 +2,7 @@
 
   <!-- ============ SIDEBAR ============ -->
   <aside class="sidebar">
-    <a routerLink="/super-admin/dashboard" class="brand-logo" aria-label="Koowner home" (click)="closeSidebar()">
+    <a [routerLink]="homePath()" class="brand-logo" aria-label="Koowner home" (click)="closeSidebar()">
       <img src="/assets/images/koowner-logo.png" alt="Koowner" />
     </a>
 
@@ -12,7 +12,7 @@
     </div>
 
     <nav class="nav" aria-label="Super admin">
-      @for (group of nav; track group.title) {
+      @for (group of visibleNav(); track group.title) {
       <p class="nav-title">{{ group.title }}</p>
       @for (item of group.items; track item.path) {
         <a class="nav-link" [routerLink]="item.path" routerLinkActive="active" (click)="closeSidebar()">
@@ -102,7 +102,7 @@
         <span class="user-avatar">{{ initials }}</span>
         <div class="user-meta">
           <strong>{{ userName }}</strong>
-          <small>Super Admin</small>
+          <small>{{ roleLabel() }}</small>
         </div>
         <button
           type="button"

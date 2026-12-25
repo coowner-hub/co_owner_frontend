@@ -338,6 +338,21 @@ svg {
   font-size: 12px;
 }
 
+/* Success notice (password changed / reset link sent); same shape as .error-message. */
+.success-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 20px;
+  padding: 12px 14px;
+  border: 1px solid rgba(22, 163, 74, 0.25);
+  border-left: 3px solid var(--color-success);
+  border-radius: var(--radius-sm);
+  background: rgba(22, 163, 74, 0.06);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .card-divider {
   height: 1px;
   margin: clamp(14px, 2.5vh, 20px) 0 clamp(10px, 1.8vh, 14px);

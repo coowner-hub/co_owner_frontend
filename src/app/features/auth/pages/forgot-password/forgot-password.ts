@@ -5,6 +5,7 @@ import { TimeoutError, finalize, timeout } from 'rxjs';
 
 import { AuthService } from '../../../../core/services/auth.service';
 import { apiErrorMessage } from '../../../../shared/utils/api-error';
+import { AuthShowcase } from '../../components/auth-showcase/auth-showcase';
 
 /** The API sends the e-mail before replying, so allow it a little longer than login. */
 const REQUEST_TIMEOUT_MS = 30000;
@@ -12,9 +13,10 @@ const REQUEST_TIMEOUT_MS = 30000;
 @Component({
   selector: 'app-forgot-password',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, AuthShowcase],
   templateUrl: './forgot-password.html',
-  styleUrl: './forgot-password.css',
+  // Shares the sign-in page's layout and theme.
+  styleUrls: ['../login/login.css', './forgot-password.css'],
 })
 export class ForgotPassword {
   private fb = inject(FormBuilder);
@@ -22,6 +24,7 @@ export class ForgotPassword {
 
   // Signals, not plain fields: the app is zoneless, so a plain field set inside
   // an HTTP callback does not re-render until some unrelated event happens.
+  readonly currentYear = new Date().getFullYear();
   readonly loading = signal(false);
   readonly errorMessage = signal('');
   readonly successMessage = signal('');

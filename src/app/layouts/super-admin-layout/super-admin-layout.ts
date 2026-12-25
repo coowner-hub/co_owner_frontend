@@ -1,8 +1,11 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { AuthService } from '../../core/services/auth.service';
 import { ThemeService } from '../../core/services/theme.service';
+import { PLATFORM_ROLE_LABELS } from '../../features/super-admin/models/staff.model';
+import { canOpenPage, firstOpenPage } from '../../features/super-admin/super-admin-access';
 
 type NavIcon =
   | 'dashboard'
@@ -80,6 +83,37 @@ export class SuperAdminLayout {
       ],
     },
   ];
+
+  /** Re-read when the user (and so their permissions) changes. */
+  private readonly user = toSignal(this.authService.currentUser$, {
+    initialValue: this.authService.currentUser,
+  });
+
+  /** Only the pages this staff member may open; groups left empty are dropped. */
+  readonly visibleNav = computed<NavGroup[]>(() => {
+    this.user();
+    return this.nav
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) =>
+          canOpenPage(this.authService, item.path.replace('/super-admin/', '')),
+        ),
+      }))
+      .filter((group) => group.items.length);
+  });
+
+  /** Where the logo goes: the dashboard, or the first page they may open. */
+  readonly homePath = computed(() => {
+    this.user();
+    return firstOpenPage(this.authService);
+  });
+
+  /** "Support", "Finance"… under the name, instead of "Super Admin" for everyone. */
+  readonly roleLabel = computed(() => {
+    const user = this.user();
+    const role = user?.platformRole ?? (user?.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : null);
+    return role ? PLATFORM_ROLE_LABELS[role] : 'Staff';
+  });
 
   get userName(): string {
     return this.authService.currentUser?.name || 'Super Admin';

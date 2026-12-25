@@ -11,23 +11,74 @@ import { Industries } from './pages/industries/industries';
 import { Audit } from './pages/audit/audit';
 import { Staff } from './pages/staff/staff';
 import { Account } from './pages/account/account';
+import { pageAccessGuard, superAdminHome } from './super-admin-access';
 
 export const SUPER_ADMIN_ROUTES: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+  { path: '', pathMatch: 'full', redirectTo: superAdminHome },
   // Overview
-  { path: 'dashboard', component: Dashboard, title: 'Dashboard · Koowner' },
-  { path: 'tenants', component: Tenants, title: 'Tenants · Koowner' },
-  { path: 'onboarding', component: Onboarding, title: 'Onboarding · Koowner' },
+  {
+    path: 'dashboard',
+    component: Dashboard,
+    canActivate: [pageAccessGuard],
+    title: 'Dashboard · Koowner',
+  },
+  {
+    path: 'tenants',
+    component: Tenants,
+    canActivate: [pageAccessGuard],
+    title: 'Tenants · Koowner',
+  },
+  {
+    path: 'onboarding',
+    component: Onboarding,
+    canActivate: [pageAccessGuard],
+    title: 'Onboarding · Koowner',
+  },
   // Revenue
-  { path: 'plans', component: Plans, title: 'Plans & free trial · Koowner' },
-  { path: 'billing', component: Billing, title: 'Billing · Koowner' },
+  {
+    path: 'plans',
+    component: Plans,
+    canActivate: [pageAccessGuard],
+    title: 'Plans & free trial · Koowner',
+  },
+  {
+    path: 'billing',
+    component: Billing,
+    canActivate: [pageAccessGuard],
+    title: 'Billing · Koowner',
+  },
   // Operations
-  { path: 'messaging', component: Messaging, title: 'Messaging & health · Koowner' },
-  { path: 'tickets', component: Tickets, title: 'Tickets · Koowner' },
+  {
+    path: 'messaging',
+    component: Messaging,
+    canActivate: [pageAccessGuard],
+    title: 'Messaging & health · Koowner',
+  },
+  {
+    path: 'tickets',
+    component: Tickets,
+    canActivate: [pageAccessGuard],
+    title: 'Tickets · Koowner',
+  },
   // Product
-  { path: 'industries', component: Industries, title: 'Industries & flags · Koowner' },
+  {
+    path: 'industries',
+    component: Industries,
+    canActivate: [pageAccessGuard],
+    title: 'Industries & flags · Koowner',
+  },
   // Admin
-  { path: 'audit', component: Audit, title: 'Audit log · Koowner' },
-  { path: 'staff', component: Staff, title: 'Staff & roles · Koowner' },
-  { path: 'account', component: Account, title: 'My account · Koowner' },
+  { path: 'audit', component: Audit, canActivate: [pageAccessGuard], title: 'Audit log · Koowner' },
+  {
+    path: 'staff',
+    component: Staff,
+    canActivate: [pageAccessGuard],
+    title: 'Staff & roles · Koowner',
+  },
+  {
+    path: 'account',
+    component: Account,
+    canActivate: [pageAccessGuard],
+    title: 'My account · Koowner',
+  },
 ];

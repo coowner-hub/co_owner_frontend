@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TimeoutError, finalize, timeout } from 'rxjs';
 
 import { AuthService } from '../../../../core/services/auth.service';
@@ -9,6 +9,12 @@ import { apiErrorMessage } from '../../../../shared/utils/api-error';
 
 /** Give up on a stalled login request instead of spinning forever. */
 const LOGIN_TIMEOUT_MS = 15000;
+
+/** `?password=` values the change- and reset-password pages send here. */
+const PASSWORD_NOTICES: Record<string, string> = {
+  changed: 'Your password has been changed. Sign in with your new password.',
+  reset: 'Your password has been reset. Sign in with your new password.',
+};
 
 @Component({
   selector: 'app-login',
@@ -30,6 +36,11 @@ export class Login {
   readonly loading = signal(false);
   readonly errorMessage = signal('');
 
+  /** Set when the change/reset-password page sends the user here to sign in again. */
+  readonly successMessage = signal(
+    PASSWORD_NOTICES[inject(ActivatedRoute).snapshot.queryParamMap.get('password') ?? ''] ?? '',
+  );
+
   loginForm = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(8)]],
@@ -47,6 +58,7 @@ export class Login {
 
     this.loading.set(true);
     this.errorMessage.set('');
+    this.successMessage.set('');
 
     this.authService
       .login(this.loginForm.getRawValue())

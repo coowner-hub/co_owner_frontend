@@ -29,6 +29,16 @@
           <p>Enter your email and password to access your business workspace.</p>
         </div>
 
+        @if (successMessage()) {
+          <div class="success-message" role="status">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M8 12l3 3 5-6" />
+            </svg>
+            <span>{{ successMessage() }}</span>
+          </div>
+        }
+
         @if (errorMessage()) {
           <div class="error-message" role="alert">
             <svg viewBox="0 0 24 24" aria-hidden="true">

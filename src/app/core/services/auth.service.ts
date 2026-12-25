@@ -155,18 +155,6 @@ export class AuthService {
     );
   }
 
-  // UPDATE USER PASSWORD STATUS
-  completePasswordChange(): void {
-
-    const user = this.currentUser;
-
-    if (user) {
-      this.currentUserSubject.next({
-        ...user,
-        mustChangePassword: false
-      });
-    }
-  }
 
   /** True if the signed-in staff member has at least `level` on `area`. */
   can(area: PermissionArea, level: PermissionLevel = 'VIEW'): boolean {
@@ -244,8 +232,8 @@ export class AuthService {
 
   /**
    * The login response's `mustChangePassword: true` decides whether the change-password
-   * screen is shown. A later /auth/me or /auth/refresh reply must not clear it: only a
-   * successful password change does (completePasswordChange).
+   * screen is shown. A later /auth/me or /auth/refresh reply must not clear it. A successful
+   * change ends the session, and the user signs in again with the new password.
    */
   private keepPasswordFlag(user: AuthUser): AuthUser {
     return this.currentUser?.mustChangePassword && user.id === this.currentUser.id

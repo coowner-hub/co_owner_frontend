@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import {
   AbstractControl,
@@ -12,6 +13,7 @@ import { TimeoutError, finalize, timeout } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth.service';
 import { apiErrorMessage } from '../../../../shared/utils/api-error';
 import { STRONG_PASSWORD } from '../../../../shared/utils/password';
+import { AuthShowcase } from '../../components/auth-showcase/auth-showcase';
 
 const REQUEST_TIMEOUT_MS = 15000;
 
@@ -31,9 +33,10 @@ type PasswordField = 'current' | 'new' | 'confirm';
 @Component({
   selector: 'app-change-password',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, NgTemplateOutlet, AuthShowcase],
   templateUrl: './change-password.html',
-  styleUrl: './change-password.css',
+  // Shares the sign-in page's layout and theme.
+  styleUrls: ['../login/login.css', './change-password.css'],
 })
 export class ChangePassword {
   private fb = inject(FormBuilder);
@@ -41,6 +44,7 @@ export class ChangePassword {
   private router = inject(Router);
 
   // Signals: the app is zoneless, so state changed in HTTP callbacks must be a signal.
+  readonly currentYear = new Date().getFullYear();
   readonly loading = signal(false);
   readonly showCurrentPassword = signal(false);
   readonly showNewPassword = signal(false);
@@ -75,6 +79,13 @@ export class ChangePassword {
     visible.update((value) => !value);
   }
 
+  /** Leave without changing the password: end the session and go back to sign in. */
+  signOut(): void {
+    this.authService.logout().subscribe({
+      complete: () => this.router.navigate(['/auth/login']),
+    });
+  }
+
   submit(): void {
     if (this.passwordForm.invalid || this.loading()) {
       this.passwordForm.markAllAsTouched();
@@ -98,25 +109,13 @@ export class ChangePassword {
             return;
           }
 
-          this.authService.completePasswordChange();
-          this.successMessage.set('Password updated successfully.');
-
-          const role = this.authService.currentUser?.role;
-          const routes: Record<string, string> = {
-            SUPER_ADMIN: '/super-admin/dashboard',
-            ADMIN: '/admin/dashboard',
-            MANAGER: '/manager/dashboard',
-            EMPLOYEE: '/employee/dashboard',
-          };
-          const destination = role ? routes[role] : null;
-
-          if (!destination) {
-            this.authService.clearSession();
-            this.router.navigate(['/auth/login']);
-            return;
-          }
-
-          this.router.navigateByUrl(destination);
+          // Sign in again with the new password: end this session (the refresh cookie too),
+          // then go to the login page, which says the password was changed.
+          this.successMessage.set('Password updated. Taking you to sign in…');
+          this.authService.logout().subscribe({
+            complete: () =>
+              this.router.navigate(['/auth/login'], { queryParams: { password: 'changed' } }),
+          });
         },
         error: (error) => {
           this.errorMessage.set(

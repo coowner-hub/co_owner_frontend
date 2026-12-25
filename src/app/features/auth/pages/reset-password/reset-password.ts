@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import {
   AbstractControl,
   FormBuilder,
@@ -38,7 +38,6 @@ export class ResetPassword {
   private authService = inject(AuthService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
-  private destroyRef = inject(DestroyRef);
 
   // Signals: the app is zoneless, so state changed in HTTP callbacks must be a signal.
   readonly loading = signal(false);
@@ -105,13 +104,10 @@ export class ResetPassword {
             return;
           }
 
-          // The reset signs the user out everywhere; drop any local session too.
+          // The reset signs the user out everywhere; drop any local session too, then sign in
+          // again on the login page, which says the password was reset.
           this.authService.clearSession();
-          this.successMessage.set('Your password has been reset. Taking you to sign in…');
-          this.resetForm.reset();
-
-          const timer = setTimeout(() => this.router.navigate(['/auth/login']), 1500);
-          this.destroyRef.onDestroy(() => clearTimeout(timer));
+          this.router.navigate(['/auth/login'], { queryParams: { password: 'reset' } });
         },
         error: (error) => {
           this.errorMessage.set(
