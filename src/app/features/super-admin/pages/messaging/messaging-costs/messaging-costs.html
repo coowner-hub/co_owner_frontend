@@ -1,0 +1,118 @@
+@let t = totals();
+<div class="kpi-grid three">
+  <article class="card kpi kpi-featured">
+    <span class="kpi-label">Message cost</span>
+    <span class="kpi-value">{{ t?.cost != null ? formatMoney(t!.cost!) : (loading() ? '…' : '—') }}</span>
+    <small class="kpi-note">All tenants, {{ rangeLabel() }}</small>
+  </article>
+  <article class="card kpi">
+    <span class="kpi-label">Messages sent</span>
+    <span class="kpi-value">{{ t?.messages != null ? (t!.messages! | number) : (loading() ? '…' : '—') }}</span>
+    @if (t?.messagesChange != null) {
+      <small class="kpi-note" [class.positive]="t!.messagesChange! > 0" [class.negative]="t!.messagesChange! < 0">
+        {{ t!.messagesChange! > 0 ? '+' : '' }}{{ t!.messagesChange }}% vs previous period
+      </small>
+    } @else {
+      <small class="kpi-note">&nbsp;</small>
+    }
+  </article>
+  <article class="card kpi">
+    <span class="kpi-label">Cost per message</span>
+    <span class="kpi-value">{{ costPerMessage() !== null ? formatMoney(costPerMessage()!) : (loading() ? '…' : '—') }}</span>
+    <small class="kpi-note">
+      WhatsApp{{ t?.billedToTenants != null ? ' · ' + formatMoney(t!.billedToTenants!) + ' billed to tenants' : '' }}
+    </small>
+  </article>
+</div>
+
+<div class="card filter-bar">
+  <label class="search">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+    <input type="search" placeholder="Search tenant" maxlength="100" [value]="search()" (input)="setSearch($any($event.target).value)" aria-label="Search tenant" />
+  </label>
+  <select class="select select-sm" aria-label="Sort" [class.filter-on]="sort()" (change)="setSort($any($event.target).value)">
+    @for (s of sorts; track s.value) {
+      <option [value]="s.value" [selected]="sort() === s.value">Sort: {{ s.label }}</option>
+    }
+  </select>
+  @if (hasFilters()) {
+    <button type="button" class="btn btn-sm" (click)="clearFilters()">Clear filters</button>
+  }
+</div>
+
+<h2 class="block-title">Cost by tenant</h2>
+<article class="card table-card">
+  <div class="table-wrap" [class.is-loading]="loading() && rows().length">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Tenant</th><th class="text-right">Messages sent</th><th class="text-right">Cost</th>
+          <th class="text-right">Billed to tenant</th><th class="text-right">Share of total</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loadError()) {
+          <tr><td colspan="5"><div class="empty error">{{ loadError() }} <button type="button" class="btn btn-xs" (click)="load()">Try again</button></div></td></tr>
+        } @else {
+          @for (row of rows(); track row.tenantId || $index) {
+            <tr>
+              <td>
+                @if (row.tenantId) {
+                  <a class="cell-title" routerLink="/super-admin/tenants" [queryParams]="{ tenant: row.tenantId }">{{ row.tenantName }}</a>
+                } @else {
+                  <strong class="cell-title">{{ row.tenantName }}</strong>
+                }
+              </td>
+              <td class="text-right">{{ row.messages | number }}</td>
+              <td class="text-right">{{ row.cost !== null ? formatMoney(row.cost) : '—' }}</td>
+              <td class="text-right">{{ row.billedToTenant !== null ? formatMoney(row.billedToTenant) : '—' }}</td>
+              <td class="text-right">
+                @if (row.share !== null) {
+                  <span class="share"><span class="share-track"><span class="share-bar" [style.width.%]="row.share"></span></span>{{ row.share }}%</span>
+                } @else { — }
+              </td>
+            </tr>
+          } @empty {
+            <tr class="no-hover"><td colspan="5">
+              <div class="empty">
+                @if (loading()) { Loading… }
+                @else if (hasFilters()) { No tenants match these filters. }
+                @else { No messages were sent in this period. }
+              </div>
+            </td></tr>
+          }
+          @if (t?.systemMessages) {
+            <tr class="no-hover muted-row">
+              <td>System messages <span class="cell-sub">Not linked to a tenant</span></td>
+              <td class="text-right">{{ t!.systemMessages | number }}</td>
+              <td class="text-right">{{ t!.systemCost != null ? formatMoney(t!.systemCost!) : '—' }}</td>
+              <td></td><td></td>
+            </tr>
+          }
+          @if (rows().length && t) {
+            <tr class="no-hover total-row">
+              <td>Total</td>
+              <td class="text-right">{{ t.messages != null ? (t.messages | number) : '—' }}</td>
+              <td class="text-right">{{ t.cost != null ? formatMoney(t.cost) : '—' }}</td>
+              <td class="text-right">{{ t.billedToTenants != null ? formatMoney(t.billedToTenants) : '—' }}</td>
+              <td class="text-right">100%</td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (meta(); as m) {
+    @if (m.totalPages > 1) {
+      <footer class="table-foot">
+        <span class="muted">{{ m.totalRecords }} tenants</span>
+        <div class="pager">
+          <button type="button" class="btn btn-xs" [disabled]="!m.hasPreviousPage || loading()" (click)="goToPage(m.page - 1)">Previous</button>
+          <span>Page {{ m.page }} of {{ m.totalPages }}</span>
+          <button type="button" class="btn btn-xs" [disabled]="!m.hasNextPage || loading()" (click)="goToPage(m.page + 1)">Next</button>
+        </div>
+      </footer>
+    }
+  }
+</article>

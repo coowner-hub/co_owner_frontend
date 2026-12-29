@@ -1,0 +1,157 @@
+.page-header p .badge {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.review-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.block-title {
+  margin: 0 0 10px;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+.block-title small {
+  margin-left: 6px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.block {
+  margin-bottom: 18px;
+  padding: 6px 18px 16px;
+}
+
+.rows {
+  margin: 0;
+}
+
+.rows div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.rows dt {
+  color: var(--color-text-secondary);
+}
+
+.rows dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.rows.price {
+  margin-top: 12px;
+  font-size: var(--fs-sm);
+}
+
+.rows .strong dt,
+.rows div:last-child {
+  border-bottom: none;
+}
+
+.rows .strong dt {
+  color: var(--color-text-primary);
+  font-weight: 700;
+}
+
+.wa-preview {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: rgba(37, 211, 102, 0.1);
+}
+
+.wa-bubble {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.wa-bubble p {
+  margin: 4px 0 6px;
+  white-space: pre-wrap;
+  line-height: 1.45;
+}
+
+.wa-bubble small {
+  color: var(--color-text-secondary);
+}
+
+.checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checks li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.checks li:last-child {
+  border-bottom: none;
+}
+
+.checks small {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--color-text-secondary);
+}
+
+.mark {
+  font-weight: 700;
+  color: var(--color-success);
+}
+
+.fail .mark,
+.fail small {
+  color: var(--color-danger);
+}
+
+.decision {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding-top: 16px;
+}
+
+.decision > .rows,
+.decision .stack {
+  align-self: stretch;
+}
+
+.reject,
+.sub-form {
+  margin-top: 4px;
+}
+
+.row-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.negative {
+  color: var(--color-danger);
+}
+
+@media (max-width: 1100px) {
+  .review-grid {
+    grid-template-columns: 1fr;
+  }
+}

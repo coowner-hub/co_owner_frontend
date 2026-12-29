@@ -6,6 +6,7 @@ import { Onboarding } from './pages/onboarding/onboarding';
 import { Plans } from './pages/plans/plans';
 import { Billing } from './pages/billing/billing';
 import { Messaging } from './pages/messaging/messaging';
+import { CampaignReview } from './pages/messaging/campaign-review/campaign-review';
 import { Tickets } from './pages/tickets/tickets';
 import { Industries } from './pages/industries/industries';
 import { Audit } from './pages/audit/audit';
@@ -53,6 +54,12 @@ export const SUPER_ADMIN_ROUTES: Routes = [
     component: Messaging,
     canActivate: [pageAccessGuard],
     title: 'Messaging & health · Koowner',
+  },
+  {
+    path: 'messaging/campaigns/:id',
+    component: CampaignReview,
+    canActivate: [pageAccessGuard],
+    title: 'Review campaign · Koowner',
   },
   {
     path: 'tickets',

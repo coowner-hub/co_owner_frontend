@@ -1,0 +1,134 @@
+<div class="card filter-bar">
+  <label class="search">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+    <input type="search" placeholder="Search campaign or tenant" maxlength="100" [value]="search()" (input)="setSearch($any($event.target).value)" aria-label="Search campaign or tenant" />
+  </label>
+  <select class="select select-sm" aria-label="Quality" [class.filter-on]="quality()" (change)="setQuality($any($event.target).value)">
+    <option value="" [selected]="!quality()">Quality: All</option>
+    @for (q of qualities; track q) {
+      <option [value]="q" [selected]="quality() === q">Quality: {{ qualityLabels[q] }}</option>
+    }
+  </select>
+  <select class="select select-sm" aria-label="Checks" [class.filter-on]="checks()" (change)="setChecks($any($event.target).value)">
+    <option value="" [selected]="!checks()">Checks: All</option>
+    <option value="ALL_PASSED" [selected]="checks() === 'ALL_PASSED'">Checks: All passed</option>
+    <option value="HAS_ISSUES" [selected]="checks() === 'HAS_ISSUES'">Checks: Has issues</option>
+  </select>
+  <select class="select select-sm" aria-label="Submitted" [class.filter-on]="submitted()" (change)="setSubmitted($any($event.target).value)">
+    @for (o of submittedOptions; track o.value) {
+      <option [value]="o.value" [selected]="submitted() === o.value">Submitted: {{ o.label }}</option>
+    }
+  </select>
+  <select class="select select-sm" aria-label="Sort" [class.filter-on]="sort()" (change)="setSort($any($event.target).value)">
+    <option value="" [selected]="!sort()">Sort: Oldest first</option>
+    <option value="newest" [selected]="sort() === 'newest'">Sort: Newest first</option>
+  </select>
+  <select class="select select-sm" aria-label="Status" [class.filter-on]="status()" (change)="setStatus($any($event.target).value)">
+    <option value="" [selected]="!status()">Status: Waiting for review</option>
+    <option value="ALL" [selected]="status() === 'ALL'">Status: All</option>
+    @for (s of statuses; track s) {
+      @if (s !== 'PENDING_REVIEW') {
+        <option [value]="s" [selected]="status() === s">Status: {{ statusLabels[s] }}</option>
+      }
+    }
+  </select>
+  @if (hasFilters()) {
+    <button type="button" class="btn btn-sm" (click)="clearFilters()">Clear filters</button>
+  }
+</div>
+
+@if (canEdit && isQueue() && passedAllChecks() > 0) {
+  <div class="bulk-row">
+    <button type="button" class="btn btn-primary btn-sm" (click)="confirmOpen.set(true)">
+      Approve {{ passedAllChecks() }} that passed all checks
+    </button>
+  </div>
+}
+
+<article class="card table-card">
+  <div class="table-wrap" [class.is-loading]="loading() && rows().length">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Campaign</th><th>Tenant</th><th>Quality</th><th>Audience</th>
+          <th class="text-right">Messages</th><th>Submitted</th><th>Checks</th><th class="text-right">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loadError()) {
+          <tr><td colspan="8"><div class="empty error">{{ loadError() }} <button type="button" class="btn btn-xs" (click)="load()">Try again</button></div></td></tr>
+        } @else {
+          @for (row of rows(); track row.id) {
+            <tr>
+              <td>
+                <a class="cell-title" [routerLink]="['/super-admin/messaging/campaigns', row.id]">{{ row.name }}</a>
+                @if (!isQueue() || row.status !== 'PENDING_REVIEW') {
+                  <span [class]="'badge no-dot badge-' + statusTone(row.status)">{{ statusLabel(row.status) }}</span>
+                }
+              </td>
+              <td>
+                @if (row.tenantId) {
+                  <a routerLink="/super-admin/tenants" [queryParams]="{ tenant: row.tenantId }">{{ row.tenantName }}</a>
+                } @else {
+                  {{ row.tenantName }}
+                }
+              </td>
+              <td>
+                @if (row.quality) {
+                  <span [class]="'badge no-dot badge-' + qualityTones[row.quality]">{{ qualityLabels[row.quality] }}</span>
+                } @else { <span class="muted">—</span> }
+              </td>
+              <td>{{ row.audience || '—' }}</td>
+              <td class="text-right">{{ row.messages !== null ? (row.messages | number) : '—' }}</td>
+              <td class="nowrap">{{ submittedLabel(row.submittedAt) }}</td>
+              <td><span [class]="'badge no-dot badge-' + checksTone(row)">{{ checksLabel(row) }}</span></td>
+              <td class="text-right">
+                <a class="btn btn-sm" [class.btn-dark]="row.status === 'PENDING_REVIEW'" [routerLink]="['/super-admin/messaging/campaigns', row.id]">
+                  {{ row.status === 'PENDING_REVIEW' ? 'Review' : 'Open' }}
+                </a>
+              </td>
+            </tr>
+          } @empty {
+            <tr class="no-hover"><td colspan="8">
+              <div class="empty">
+                @if (loading()) { Loading… }
+                @else if (hasFilters()) { No campaigns match these filters. }
+                @else { Nothing waiting for review. New campaigns from tenants show up here. }
+              </div>
+            </td></tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (meta(); as m) {
+    @if (m.totalPages > 1) {
+      <footer class="table-foot">
+        <span class="muted">{{ m.totalRecords }} campaigns</span>
+        <div class="pager">
+          <button type="button" class="btn btn-xs" [disabled]="!m.hasPreviousPage || loading()" (click)="goToPage(m.page - 1)">Previous</button>
+          <span>Page {{ m.page }} of {{ m.totalPages }}</span>
+          <button type="button" class="btn btn-xs" [disabled]="!m.hasNextPage || loading()" (click)="goToPage(m.page + 1)">Next</button>
+        </div>
+      </footer>
+    }
+  }
+</article>
+
+@if (confirmOpen()) {
+  <div class="drawer-backdrop dialog-backdrop" (click)="approving() || confirmOpen.set(false)"></div>
+  <div class="confirm" role="alertdialog" aria-modal="true" aria-labelledby="approve-all-title">
+    <h2 id="approve-all-title">Approve {{ passedAllChecks() }} campaigns?</h2>
+    <p>
+      Every waiting campaign that passed all automatic checks is approved. Each owner gets a payment
+      link by e-mail, or the campaign is scheduled straight away if their credit covers it.
+    </p>
+    <div class="confirm-actions">
+      <button type="button" class="btn" [disabled]="approving()" (click)="confirmOpen.set(false)">Cancel</button>
+      <button type="button" class="btn btn-primary" [disabled]="approving()" (click)="approvePassed()">
+        {{ approving() ? 'Approving…' : 'Approve all' }}
+      </button>
+    </div>
+  </div>
+}

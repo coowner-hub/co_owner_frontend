@@ -9,8 +9,6 @@ import {
   MessageTemplate,
   MessagingSettings,
   MessagingSettingsUpdate,
-  MessagingSummary,
-  MessagingTenant,
   PurposeInfo,
   TemplateCategory,
   TemplateInput,
@@ -18,21 +16,10 @@ import {
   TemplateUpdate,
   TestMessageRequest,
 } from '../models/messaging.model';
-import {
-  readMessagingSummary,
-  readMessagingTenant,
-  readPurposes,
-  readSettings,
-} from '../utils/messaging-read';
-
-export interface DateRange {
-  from?: string;
-  to?: string;
-  adminId?: string;
-}
+import { readPurposes, readSettings } from '../utils/messaging-read';
 
 /**
- * WhatsApp messaging (`/super-admin/messaging`): delivery figures, the message log,
+ * WhatsApp messaging (`/super-admin/messaging`): the message log,
  * templates and settings. Viewing needs `MESSAGING` ≥ `VIEW`; templates `EDIT`; settings
  * and deleting templates `FULL`.
  */
@@ -40,22 +27,6 @@ export interface DateRange {
 export class MessagingService {
   private readonly api = inject(ApiService);
   private readonly base = '/super-admin/messaging';
-
-  /** Defaults to the last 30 days. */
-  summary(range: DateRange = {}): Observable<MessagingSummary> {
-    return this.api
-      .get<unknown>(`${this.base}/summary`, { ...range })
-      .pipe(map(readMessagingSummary));
-  }
-
-  /** Delivery per tenant, worst first. */
-  tenants(
-    query: DateRange & { page?: number; limit?: number } = {},
-  ): Observable<Page<MessagingTenant>> {
-    return this.api
-      .getPage<unknown>(`${this.base}/tenants`, { ...query })
-      .pipe(map((page) => ({ ...page, data: page.data.map(readMessagingTenant) })));
-  }
 
   logs(query: MessageLogQuery = {}): Observable<Page<MessageLog>> {
     return this.api.getPage<MessageLog>(`${this.base}/logs`, { ...query });

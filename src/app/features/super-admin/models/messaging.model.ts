@@ -56,37 +56,6 @@ export const TEMPLATE_CATEGORY_LABELS: Record<TemplateCategory, string> = {
   AUTHENTICATION: 'Authentication',
 };
 
-/** `GET /super-admin/messaging/summary`, normalised. Rates are percentages. */
-export interface MessagingSummary {
-  total: number;
-  sent: number;
-  delivered: number;
-  read: number;
-  failed: number;
-  deliveryRate: number | null;
-  readRate: number | null;
-  failureRate: number | null;
-  cost: number | null;
-  byDay: { date: string; sent: number; delivered: number; failed: number }[];
-  byPurpose: { purpose: string; total: number; failed: number }[];
-}
-
-export type DeliveryQuality = 'HIGH' | 'MEDIUM' | 'LOW';
-
-/** A row of `GET /super-admin/messaging/tenants` (worst first). */
-export interface MessagingTenant {
-  tenantId: string;
-  name: string;
-  total: number;
-  delivered: number;
-  failed: number;
-  deliveryRate: number | null;
-  failureRate: number | null;
-  cost: number | null;
-  quality: DeliveryQuality;
-}
-
-/** A row of `GET /super-admin/messaging/logs`. */
 export interface MessageLog {
   id: string;
   templateName?: string;

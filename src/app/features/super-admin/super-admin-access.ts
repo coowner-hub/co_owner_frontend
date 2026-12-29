@@ -23,9 +23,12 @@ export const PAGE_AREAS: Readonly<Record<string, PermissionArea | null>> = {
   account: null,
 };
 
-/** True if the signed-in staff member may open `page` (a path under /super-admin). */
+/**
+ * True if the signed-in staff member may open `page` (a path under /super-admin). A sub-page
+ * such as `messaging/campaigns/:id` needs the same access as its section.
+ */
 export function canOpenPage(auth: AuthService, page: string): boolean {
-  const area = PAGE_AREAS[page];
+  const area = PAGE_AREAS[page.split('/')[0]];
   return area === undefined || area === null || auth.can(area, 'VIEW');
 }
 

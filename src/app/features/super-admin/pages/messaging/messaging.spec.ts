@@ -6,17 +6,47 @@ import { provideRouter } from '@angular/router';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/services/auth.service';
 import { META } from '../tenants/tenant-fixtures';
+import {
+  readCampaignRow,
+  readCostTotals,
+  readHealthDetail,
+  readOverview,
+} from '../../utils/campaign-read';
 import { rate, readSystemStatus } from '../../utils/messaging-read';
+import { submittedLabel } from './campaign-queue/campaign-queue';
 import { Messaging } from './messaging';
 import { fillPlaceholders, placeholderCount } from './messaging-templates/messaging-templates';
 
 const api = environment.apiUrl;
+const base = `${api}/super-admin/messaging`;
 const ok = <T>(data: T, meta?: unknown) => ({ success: true, message: 'OK', data, meta });
+
+const OVERVIEW = {
+  sent: { count: 12480, changePercent: 8 },
+  delivered: { count: 12205, rate: 97.8, target: 97 },
+  failed: { count: 150, rate: 1.2, byReason: [{}, {}, {}] },
+  waitingForApproval: { count: 6, passedAllChecks: 4 },
+};
+
+const CAMPAIGN = {
+  id: 'cmp_1',
+  name: 'We miss you',
+  status: 'PENDING_REVIEW',
+  tenant: { id: 'adm_1', businessName: 'Glow Salon' },
+  quality: 'GREEN',
+  audience: { label: 'Inactive 30 days' },
+  recipientCount: 31,
+  submittedAt: new Date().toISOString(),
+  checks: [
+    { key: 'OPTED_IN', label: 'Customers have opted in', passed: true },
+    { key: 'OPT_OUT', label: 'Opt-out line included', passed: true },
+  ],
+};
 
 describe('Messaging', () => {
   let http: HttpTestingController;
 
-  async function setup(can: (area: string, level?: string) => boolean = () => true) {
+  async function setup(can: (area: string, level?: string) => boolean = () => true, tab?: string) {
     TestBed.configureTestingModule({
       imports: [Messaging],
       providers: [
@@ -26,77 +56,197 @@ describe('Messaging', () => {
         { provide: AuthService, useValue: { can } },
       ],
     });
+    if (tab) {
+      const { ActivatedRoute, convertToParamMap } = await import('@angular/router');
+      TestBed.overrideProvider(ActivatedRoute, {
+        useValue: { snapshot: { queryParamMap: convertToParamMap({ tab }) } },
+      });
+    }
     http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(Messaging);
     fixture.detectChanges();
     await fixture.whenStable();
+    if (can('MESSAGING')) {
+      http.expectOne(`${api}/super-admin/industries?includeArchived=true`).flush(ok([]));
+    }
     return fixture;
   }
 
+  function flushOverview(data: unknown = OVERVIEW) {
+    for (const req of http.match((r) => r.url === `${base}/overview`)) req.flush(ok(data));
+  }
+
   afterEach(() => {
-    // The public health check runs next to every status load.
-    http?.match(`${api}/health`).forEach((r) => r.flush(ok({ status: 'ok', version: '1.0.0' })));
+    http?.match(`${api}/health`).forEach((r) => r.flush(ok({ status: 'ok' })));
     http?.verify();
   });
 
-  it('shows delivery, tenant numbers and system status from the API', async () => {
+  it('opens on Needs review with the header cards, the queue and the approve-all button', async () => {
     const fixture = await setup();
-    http.expectOne(`${api}/super-admin/system/status`).flush(
-      ok({
-        status: 'DEGRADED',
-        issues: ['3 background jobs failed in 24 h'],
-        database: { status: 'OK', latencyMs: 12 },
-        integrations: { whatsapp: { configured: true }, razorpay: { configured: false } },
-        latency: { p50: 40, p95: 180, p99: 320 },
-      }),
-    );
-    const summary = http.expectOne((r) => r.url === `${api}/super-admin/messaging/summary`);
-    expect(summary.request.params.get('from')).toBeTruthy();
-    summary.flush(
-      ok({
-        total: 12480,
-        sent: 12330,
-        delivered: 12058,
-        read: 9000,
-        failed: 150,
-        cost: '1240.00',
-        byDay: [{ date: '2026-12-22', sent: 6000, delivered: 5900, failed: 60 }],
-        byPurpose: [{ purpose: 'BILLING_DUE_SOON', total: 300, failed: 4 }],
-      }),
-    );
+    const overview = http.expectOne((r) => r.url === `${base}/overview`);
+    expect(overview.request.params.get('range')).toBe('today');
+    overview.flush(ok(OVERVIEW));
+    const queue = http.expectOne((r) => r.url === `${base}/campaigns`);
+    expect(queue.request.params.get('status')).toBeNull();
+    queue.flush(ok([CAMPAIGN], { ...META, needsReview: 6, passedAllChecks: 4 }));
+    await fixture.whenStable();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('12,480');
+    expect(text).toContain('+8% vs previous period');
+    expect(text).toContain('97.8%');
+    expect(text).toContain('Target 97%');
+    expect(text).toContain('150 messages, 3 reasons');
+    expect(text).toContain('4 passed all checks');
+    expect(text).toContain('We miss you');
+    expect(text).toContain('Glow Salon');
+    expect(text).toContain('Inactive 30 days');
+    expect(text).toContain('All passed');
+    expect(text).toContain('Approve 4 that passed all checks');
+    expect(fixture.nativeElement.querySelector('.tab-badge')?.textContent.trim()).toBe('6');
+  });
+
+  it('approves every campaign that passed, then reloads the queue and the cards', async () => {
+    const fixture = await setup();
+    flushOverview();
     http
-      .expectOne((r) => r.url === `${api}/super-admin/messaging/tenants`)
+      .expectOne((r) => r.url === `${base}/campaigns`)
+      .flush(ok([CAMPAIGN], { ...META, needsReview: 6, passedAllChecks: 4 }));
+    await fixture.whenStable();
+
+    const el = fixture.nativeElement as HTMLElement;
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Approve 4'))!.click();
+    await fixture.whenStable();
+    [...el.querySelectorAll('.confirm button')]
+      .find((b) => b.textContent?.includes('Approve all'))!
+      .dispatchEvent(new Event('click'));
+
+    const approve = http.expectOne(`${base}/campaigns/approve-passed`);
+    expect(approve.request.method).toBe('POST');
+    expect(approve.request.body).toEqual({});
+    approve.flush(ok({ approved: 4, skipped: [] }));
+    http
+      .expectOne((r) => r.url === `${base}/campaigns`)
+      .flush(ok([], { ...META, needsReview: 2, passedAllChecks: 0 }));
+    flushOverview();
+    await fixture.whenStable();
+    expect(el.textContent).toContain('4 campaigns approved.');
+  });
+
+  it('sends the period and industry from the header to the cards', async () => {
+    const fixture = await setup();
+    flushOverview();
+    http.expectOne((r) => r.url === `${base}/campaigns`).flush(ok([], META));
+    fixture.componentInstance.setRange('7d');
+    expect(http.expectOne((r) => r.url === `${base}/overview`).request.params.get('range')).toBe(
+      '7d',
+    );
+  });
+
+  it('shows tenant health with the worst tenant opened in the side panel', async () => {
+    const fixture = await setup(() => true, 'health');
+    flushOverview();
+    http
+      .expectOne((r) => r.url === `${base}/tenant-health`)
       .flush(
         ok(
           [
             {
-              admin: { id: 'adm_9', businessName: 'Lash Lab' },
-              total: 860,
+              tenant: { id: 'adm_9', businessName: 'Lash Lab' },
+              quality: 'LOW',
               sent: 860,
               delivered: 697,
               failed: 163,
-              cost: '86.00',
-              quality: 'LOW',
+              optOuts: 16,
+              marketing: 'PAUSED',
+              dailyLimit: 200,
+              approvalMode: 'EVERY_CAMPAIGN',
             },
           ],
-          META,
+          { ...META, byQuality: { GREEN: 2, MEDIUM: 1, LOW: 1 }, paused: 1 },
         ),
+      );
+    http
+      .expectOne((r) => r.url === `${base}/tenant-health/adm_9`)
+      .flush(
+        ok({
+          tenant: { id: 'adm_9', businessName: 'Lash Lab' },
+          marketing: { status: 'PAUSED', dailyLimit: 200, approvalMode: 'EVERY_CAMPAIGN' },
+          failureReasons: [
+            { label: 'Number not on WhatsApp', count: 98 },
+            { label: 'Customer opted out', count: 41 },
+          ],
+        }),
       );
     await fixture.whenStable();
 
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('81%');
+    expect(el.textContent).toContain('1.9%');
+    expect(el.textContent).toContain('Number not on WhatsApp');
+    expect(el.textContent).toContain('Quality: Low (1)');
+
+    [...el.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Resume sending'))!
+      .click();
+    const patch = http.expectOne(`${base}/tenant-health/adm_9`);
+    expect(patch.request.method).toBe('PATCH');
+    expect(patch.request.body).toEqual({ marketingStatus: 'ACTIVE' });
+    patch.flush(ok({ marketing: { status: 'ACTIVE' } }));
+    http.expectOne((r) => r.url === `${base}/tenant-health`).flush(ok([], META));
+    flushOverview();
+  });
+
+  it('shows costs with the totals', async () => {
+    const fixture = await setup(() => true, 'costs');
+    flushOverview();
+    http
+      .expectOne((r) => r.url === `${base}/costs`)
+      .flush(
+        ok(
+          [
+            {
+              tenant: { id: 'adm_1', businessName: 'Urban Cuts' },
+              messages: 4120,
+              cost: '412.00',
+              share: 33,
+            },
+          ],
+          {
+            ...META,
+            totals: {
+              cost: '1248.00',
+              messages: { count: 12480, changePercent: 8 },
+              costPerMessage: '0.10',
+            },
+          },
+        ),
+      );
+    await fixture.whenStable();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('₹1,248');
+    expect(text).toContain('₹0.10');
+    expect(text).toContain('Urban Cuts');
+    expect(text).toContain('33%');
+    expect(text).toContain('Total');
+  });
+
+  it('keeps system status under System & webhooks', async () => {
+    const fixture = await setup(() => true, 'webhooks');
+    flushOverview();
+    http.expectOne(`${api}/super-admin/system/status`).flush(
+      ok({
+        status: 'DEGRADED',
+        issues: ['3 background jobs failed in 24 h'],
+        integrations: { razorpay: { configured: false } },
+      }),
+    );
+    http.expectOne((r) => r.url === `${api}/super-admin/system/webhook-events`).flush(ok([], META));
+    await fixture.whenStable();
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Some systems need attention');
-    expect(text).toContain('3 background jobs failed in 24 h');
-    expect(text).toContain('12,480');
-    expect(text).toContain('97.8%');
-    expect(text).toContain('1.2%');
-    expect(text).toContain('₹1,240');
-    expect(text).toContain('Renewal due soon');
-    expect(text).toContain('Lash Lab');
-    expect(text).toContain('81%');
     expect(text).toContain('Razorpay');
     expect(text).toContain('Not configured');
-    expect(text).toContain('180 ms');
   });
 
   it('calls nothing without messaging access', async () => {
@@ -112,6 +262,52 @@ describe('messaging helpers', () => {
     expect(rate(0, 0, 0.978)).toBe(97.8);
     expect(rate(0, 0, 97.8)).toBe(97.8);
     expect(rate(0, 0, null)).toBeNull();
+  });
+
+  it('reads the header cards, with rates as fractions or from counts', () => {
+    expect(readOverview(OVERVIEW)).toMatchObject({
+      sent: 12480,
+      sentChange: 8,
+      deliveryRate: 97.8,
+      deliveryTarget: 97,
+      failureRate: 1.2,
+      failedReasons: 3,
+      waiting: 6,
+      passedAllChecks: 4,
+    });
+    expect(
+      readOverview({ sent: 1000, delivered: { count: 950, target: 0.97 }, failed: 20 }),
+    ).toMatchObject({ deliveryRate: 95, deliveryTarget: 97, failureRate: 2 });
+  });
+
+  it('counts failed checks from the list or a summary', () => {
+    expect(readCampaignRow(CAMPAIGN).issues).toBe(0);
+    expect(
+      readCampaignRow({
+        ...CAMPAIGN,
+        checks: [{ passed: false }, { passed: false }, { passed: true }],
+      }).issues,
+    ).toBe(2);
+    expect(readCampaignRow({ id: 'x', checks: { failed: 1 } }).issues).toBe(1);
+    expect(readCampaignRow({ id: 'x' }).issues).toBeNull();
+  });
+
+  it('reads the tenant panel and cost totals', () => {
+    expect(
+      readHealthDetail({ marketing: { status: 'PAUSED', pauseReason: 'Low delivery' } }),
+    ).toMatchObject({ marketing: 'PAUSED', pauseReason: 'Low delivery' });
+    expect(readCostTotals({ totals: { cost: '10', messages: 100 } })).toMatchObject({
+      cost: 10,
+      messages: 100,
+    });
+  });
+
+  it('labels submit times as a time today, Yesterday, or a date', () => {
+    const now = new Date(2026, 11, 29, 15, 0);
+    expect(submittedLabel(new Date(2026, 11, 29, 11, 42).toISOString(), now)).toBe('11:42 am');
+    expect(submittedLabel(new Date(2026, 11, 28, 9, 0).toISOString(), now)).toBe('Yesterday');
+    expect(submittedLabel(new Date(2026, 11, 22, 9, 0).toISOString(), now)).toBe('22 Dec');
+    expect(submittedLabel(null, now)).toBe('—');
   });
 
   it('turns status sections into tiles, splitting integration groups', () => {

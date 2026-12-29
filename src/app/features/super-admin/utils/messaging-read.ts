@@ -1,11 +1,5 @@
 import { at, bool, isObject, list, num, ref, str } from '../../../shared/utils/read';
-import {
-  DeliveryQuality,
-  MessagingSettings,
-  MessagingSummary,
-  MessagingTenant,
-  PurposeInfo,
-} from '../models/messaging.model';
+import { MessagingSettings, PurposeInfo } from '../models/messaging.model';
 import { HealthCheck, HealthState, SystemStatus } from '../models/system.model';
 
 /**
@@ -16,57 +10,6 @@ export function rate(part: number, whole: number, fromApi: number | null): numbe
   if (whole > 0) return Math.round((part / whole) * 1000) / 10;
   if (fromApi === null) return null;
   return Math.round((fromApi <= 1 ? fromApi * 100 : fromApi) * 10) / 10;
-}
-
-export function readMessagingSummary(data: unknown): MessagingSummary {
-  const total = num(data, 'total') ?? 0;
-  const sent = num(data, 'sent') ?? 0;
-  const delivered = num(data, 'delivered') ?? 0;
-  const read = num(data, 'read') ?? 0;
-  const failed = num(data, 'failed') ?? 0;
-  // Delivered counts against what WhatsApp accepted; failures against everything attempted.
-  const accepted = sent || total;
-  return {
-    total,
-    sent,
-    delivered,
-    read,
-    failed,
-    deliveryRate: rate(delivered, accepted, num(data, 'deliveryRate')),
-    readRate: rate(read, delivered, num(data, 'readRate')),
-    failureRate: rate(failed, total || sent + failed, num(data, 'failureRate')),
-    cost: num(data, 'cost', 'cost.total', 'totalCost', 'estimatedCost', 'cost.amount'),
-    byDay: list(data, 'byDay', 'days', 'daily').map((d) => ({
-      date: str(d, 'date', 'day'),
-      sent: num(d, 'sent', 'total') ?? 0,
-      delivered: num(d, 'delivered') ?? 0,
-      failed: num(d, 'failed') ?? 0,
-    })),
-    byPurpose: list(data, 'byPurpose', 'purposes').map((p) => ({
-      purpose: str(p, 'purpose', 'key', 'name') || 'OTHER',
-      total: num(p, 'total', 'sent', 'count') ?? 0,
-      failed: num(p, 'failed') ?? 0,
-    })),
-  };
-}
-
-export function readMessagingTenant(row: unknown): MessagingTenant {
-  const tenant = ref(at(row, 'admin', 'tenant'));
-  const total = num(row, 'total', 'sent', 'count') ?? 0;
-  const delivered = num(row, 'delivered') ?? 0;
-  const failed = num(row, 'failed') ?? 0;
-  const quality = str(row, 'quality', 'grade').toUpperCase();
-  return {
-    tenantId: tenant?.id || str(row, 'adminId', 'tenantId', 'id'),
-    name: tenant?.name || str(row, 'businessName', 'name', 'tenantName') || 'Unknown tenant',
-    total,
-    delivered,
-    failed,
-    deliveryRate: rate(delivered, num(row, 'sent') ?? total, num(row, 'deliveryRate')),
-    failureRate: rate(failed, total, num(row, 'failureRate')),
-    cost: num(row, 'cost', 'cost.total', 'estimatedCost'),
-    quality: (['HIGH', 'MEDIUM', 'LOW'].includes(quality) ? quality : 'MEDIUM') as DeliveryQuality,
-  };
 }
 
 export function readSettings(data: unknown): MessagingSettings {

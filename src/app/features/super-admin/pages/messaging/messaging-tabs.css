@@ -1,0 +1,162 @@
+/* Shared by the Needs review, Tenant health and Costs tabs. */
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+}
+
+.filter-bar .search {
+  flex: 1 1 220px;
+  max-width: 320px;
+}
+
+.bulk-row {
+  margin-bottom: 14px;
+}
+
+.block-title {
+  margin: 0 0 10px;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+.cell-title + .badge {
+  margin-left: 8px;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.negative {
+  color: var(--color-danger);
+}
+
+.positive {
+  color: var(--color-success);
+}
+
+.table tbody tr.no-hover:hover {
+  background: none;
+}
+
+/* ---------- Tenant health ---------- */
+
+.health-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 18px;
+  align-items: start;
+}
+
+.pick {
+  cursor: pointer;
+}
+
+.pick.picked td {
+  background: var(--color-selected);
+}
+
+.side-card {
+  margin-bottom: 18px;
+  padding: 6px 16px 14px;
+}
+
+.rows {
+  margin: 0;
+}
+
+.rows div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.rows div:last-child {
+  border-bottom: none;
+}
+
+.rows dt {
+  font-size: var(--fs-base);
+  color: var(--color-text-secondary);
+}
+
+.rows dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.rows .reason {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.rows .reason dd {
+  font-weight: 400;
+  text-align: left;
+}
+
+.side-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.side-form {
+  margin-top: 12px;
+}
+
+/* ---------- Costs ---------- */
+
+.kpi-grid.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 14px;
+}
+
+.share {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 110px;
+}
+
+.share-track {
+  width: 60px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--color-fill-soft);
+}
+
+.share-bar {
+  display: block;
+  height: 100%;
+  background: var(--color-highlight);
+}
+
+.total-row td {
+  font-weight: 700;
+  background: var(--color-fill-soft);
+}
+
+.muted-row td {
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 1100px) {
+  .health-grid,
+  .kpi-grid.three {
+    grid-template-columns: 1fr;
+  }
+}

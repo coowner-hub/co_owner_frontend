@@ -1,0 +1,224 @@
+<section class="page">
+  @let c = campaign();
+
+  <div class="page-header">
+    <div>
+      <h1>Review: {{ c?.name ?? '…' }}</h1>
+      @if (c) {
+        <p>
+          {{ c.tenantName }}{{ c.branchName ? ' · ' + c.branchName : '' }}
+          · submitted {{ formatDateTime(c.submittedAt) }}
+          <span [class]="'badge no-dot badge-' + statusTone(c.status)">{{ statusLabel(c.status) }}</span>
+        </p>
+      }
+    </div>
+    <div class="page-actions">
+      <a class="btn btn-sm" routerLink="/super-admin/messaging">Back to Needs review</a>
+    </div>
+  </div>
+
+  @if (loadError()) {
+    <p class="notice danger">{{ loadError() }} <button type="button" class="btn btn-xs" (click)="load()">Try again</button></p>
+  } @else if (!c) {
+    <p class="muted">Loading…</p>
+  } @else {
+    <div class="review-grid">
+
+      <!-- Campaign -->
+      <section>
+        <h2 class="block-title">Campaign</h2>
+        <article class="card block">
+          <dl class="rows">
+            <div><dt>Audience</dt><dd>{{ c.audience || '—' }}</dd></div>
+            <div><dt>Messages</dt><dd>{{ c.messages !== null ? (c.messages | number) : '—' }}</dd></div>
+            <div><dt>Estimated cost</dt><dd>{{ c.estimatedCost !== null ? formatMoney(c.estimatedCost) : '—' }}</dd></div>
+            @if (c.offer) { <div><dt>Offer</dt><dd>{{ c.offer }}</dd></div> }
+            <div><dt>Send time</dt><dd>{{ formatDateTime(c.sendAt) }}</dd></div>
+          </dl>
+
+          @if (c.preview.body) {
+            <div class="wa-preview" aria-label="WhatsApp preview">
+              <div class="wa-bubble">
+                <strong>{{ c.preview.header }}</strong>
+                <p>{{ c.preview.body }}</p>
+                @if (c.preview.footer) { <small>{{ c.preview.footer }}</small> }
+              </div>
+            </div>
+          }
+
+          @if (c.price.totalAmount !== null) {
+            <dl class="rows price">
+              @if (c.price.pricePerMessage !== null) {
+                <div><dt>Price per message</dt><dd>{{ formatMoney(c.price.pricePerMessage) }}</dd></div>
+              }
+              @if (c.price.grossAmount !== null) { <div><dt>Amount</dt><dd>{{ formatMoney(c.price.grossAmount) }}</dd></div> }
+              @if (c.price.creditApplied) { <div><dt>Credit used</dt><dd>−{{ formatMoney(c.price.creditApplied) }}</dd></div> }
+              @if (c.price.taxAmount !== null) { <div><dt>GST</dt><dd>{{ formatMoney(c.price.taxAmount) }}</dd></div> }
+              <div class="strong"><dt>Total</dt><dd>{{ formatMoney(c.price.totalAmount) }}</dd></div>
+            </dl>
+          }
+        </article>
+      </section>
+
+      <!-- Checks and tenant -->
+      <section>
+        <h2 class="block-title">Automatic checks <small class="muted">{{ passed() }} of {{ c.checks.length }} passed</small></h2>
+        <article class="card block">
+          <ul class="checks">
+            @for (check of c.checks; track check.key || $index) {
+              <li [class.fail]="!check.passed">
+                <span>
+                  {{ check.label }}
+                  @if (check.detail) { <small>{{ check.detail }}</small> }
+                </span>
+                <span class="mark" [attr.aria-label]="check.passed ? 'Passed' : 'Failed'">{{ check.passed ? '✓' : '✗' }}</span>
+              </li>
+            } @empty {
+              <li class="muted">No checks reported.</li>
+            }
+            <li>
+              <span>Tenant quality</span>
+              @if (c.quality) {
+                <span [class]="'badge no-dot badge-' + qualityTones[c.quality]">{{ qualityLabels[c.quality] }}</span>
+              } @else { <span class="muted">—</span> }
+            </li>
+          </ul>
+        </article>
+
+        <h2 class="block-title">About this tenant</h2>
+        <article class="card block">
+          <dl class="rows">
+            <div><dt>Delivered</dt><dd>{{ c.tenantStats.deliveryRate !== null ? c.tenantStats.deliveryRate + '%' : '—' }}</dd></div>
+            <div><dt>Opt-outs</dt><dd>{{ c.tenantStats.optOutRate !== null ? c.tenantStats.optOutRate + '%' : '—' }}</dd></div>
+            <div>
+              <dt>Past campaigns</dt>
+              <dd>{{ c.tenantStats.approved ?? 0 }} approved, {{ c.tenantStats.rejected ?? 0 }} rejected</dd>
+            </div>
+          </dl>
+          @if (c.tenantId) {
+            <a class="card-link" routerLink="/super-admin/tenants" [queryParams]="{ tenant: c.tenantId }">Open tenant</a>
+          }
+        </article>
+      </section>
+
+      <!-- Decision -->
+      <section>
+        <h2 class="block-title">{{ isPending() ? 'Your decision' : 'Status' }}</h2>
+        <article class="card block decision">
+
+          @if (c.status === 'REJECTED' && c.review.reason) {
+            <p class="notice danger">
+              Rejected: {{ c.review.reason }}{{ c.review.note ? ' — ' + c.review.note : '' }}
+              @if (c.review.reviewedBy) { <br /><small>By {{ c.review.reviewedBy }}{{ c.review.reviewedAt ? ', ' + formatDateTime(c.review.reviewedAt) : '' }}</small> }
+            </p>
+          } @else if (!isPending()) {
+            <p class="muted small">
+              {{ statusLabel(c.status) }}.
+              @if (c.review.reviewedBy) { Reviewed by {{ c.review.reviewedBy }}{{ c.review.reviewedAt ? ', ' + formatDateTime(c.review.reviewedAt) : '' }}. }
+            </p>
+          }
+
+          @if (awaitingPayment()) {
+            <dl class="rows">
+              <div><dt>Payment</dt><dd>{{ c.payment.status === 'PAID' ? 'Paid' : 'Waiting for the owner' }}</dd></div>
+              @if (c.payment.linkUrl) {
+                <div><dt>Payment link</dt><dd><a [href]="c.payment.linkUrl" target="_blank" rel="noopener">Open</a></dd></div>
+              }
+            </dl>
+          }
+
+          @if (isPending() && canDecide) {
+            <button type="button" class="btn btn-primary" [disabled]="!!busy()" (click)="approve()">
+              {{ busy() === 'approve' ? 'Approving…' : 'Approve campaign' }}
+            </button>
+          }
+
+          @if (canReject()) {
+            <form class="stack reject" [formGroup]="rejectForm" (ngSubmit)="reject()">
+              <label class="field">
+                <span>{{ isPending() ? 'Or reject with a reason' : 'Reject with a reason' }}</span>
+                <select class="select" formControlName="reason">
+                  @for (r of reasons(); track r.key) {
+                    <option [value]="r.key">{{ r.label }}</option>
+                  }
+                </select>
+              </label>
+              <p class="muted small">The owner sees this reason and can fix and resubmit.</p>
+              <label class="field">
+                <textarea class="input" rows="3" formControlName="note" maxlength="500"
+                          [placeholder]="noteRequired() ? 'Note for the owner (required)' : 'Note for the owner (optional)'"></textarea>
+                @if (fieldErrors()['note']) { <small class="negative">{{ fieldErrors()['note'] }}</small> }
+              </label>
+              <div>
+                <button type="submit" class="btn" [disabled]="!!busy() || !reasons().length">
+                  {{ busy() === 'reject' ? 'Rejecting…' : 'Reject campaign' }}
+                </button>
+              </div>
+            </form>
+          }
+
+          @if (awaitingPayment() && canRecordPayment) {
+            @if (openForm() === 'pay') {
+              <form class="stack sub-form" [formGroup]="payForm" (ngSubmit)="recordPayment()">
+                <strong>Record a manual payment</strong>
+                <label class="field">
+                  <span>Method</span>
+                  <select class="select" formControlName="method">
+                    @for (m of paymentMethods; track m.value) { <option [value]="m.value">{{ m.label }}</option> }
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Reference <small class="muted">optional</small></span>
+                  <input class="input" formControlName="referenceNo" maxlength="150" placeholder="UPI or bank reference" />
+                </label>
+                <div class="row-actions">
+                  <button type="submit" class="btn btn-primary btn-sm" [disabled]="!!busy()">{{ busy() === 'pay' ? 'Saving…' : 'Record payment' }}</button>
+                  <button type="button" class="btn btn-sm" (click)="openForm.set(null)">Cancel</button>
+                </div>
+              </form>
+            } @else {
+              <button type="button" class="btn btn-sm" (click)="openForm.set('pay')">Record manual payment</button>
+            }
+          }
+
+          @if (actionError()) { <p class="notice danger" role="alert">{{ actionError() }}</p> }
+        </article>
+
+        @if (cancellable()) {
+          <article class="card block">
+            @if (openForm() === 'cancel') {
+              <form class="stack" [formGroup]="cancelForm" (ngSubmit)="cancel()">
+                <strong>Cancel this campaign</strong>
+                <p class="muted small">Anything already paid comes back to the tenant as credit (before GST).</p>
+                <label class="field">
+                  <span>Reason</span>
+                  <textarea class="input" rows="2" formControlName="reason" maxlength="300"></textarea>
+                  @if (cancelForm.controls.reason.touched && cancelForm.controls.reason.invalid) {
+                    <small class="negative">At least 3 characters.</small>
+                  }
+                </label>
+                <div class="row-actions">
+                  <button type="submit" class="btn btn-danger btn-sm" [disabled]="!!busy()">{{ busy() === 'cancel' ? 'Cancelling…' : 'Cancel campaign' }}</button>
+                  <button type="button" class="btn btn-sm" (click)="openForm.set(null)">Keep it</button>
+                </div>
+              </form>
+            } @else {
+              <button type="button" class="link-btn danger" (click)="openForm.set('cancel')">Cancel this campaign…</button>
+            }
+          </article>
+        }
+
+        @if (c.nextCampaignId) {
+          <button type="button" class="btn" (click)="next()">Next campaign in queue</button>
+        }
+      </section>
+    </div>
+  }
+</section>
+
+@if (toast()) {
+  <div class="toast" role="status">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+    {{ toast() }}
+  </div>
+}

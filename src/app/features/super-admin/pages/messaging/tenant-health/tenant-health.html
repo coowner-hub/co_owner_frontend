@@ -1,0 +1,209 @@
+<div class="card filter-bar">
+  <label class="search">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+    <input type="search" placeholder="Search tenant" maxlength="100" [value]="search()" (input)="setSearch($any($event.target).value)" aria-label="Search tenant" />
+  </label>
+  <select class="select select-sm" aria-label="Quality" [class.filter-on]="quality()" (change)="setQuality($any($event.target).value)">
+    <option value="" [selected]="!quality()">Quality: All</option>
+    @for (q of qualities; track q) {
+      <option [value]="q" [selected]="quality() === q">{{ qualityOption(q) }}</option>
+    }
+  </select>
+  <select class="select select-sm" aria-label="Marketing" [class.filter-on]="marketing()" (change)="setMarketing($any($event.target).value)">
+    <option value="" [selected]="!marketing()">Marketing: All</option>
+    <option value="ACTIVE" [selected]="marketing() === 'ACTIVE'">Marketing: Active</option>
+    <option value="PAUSED" [selected]="marketing() === 'PAUSED'">Marketing: Paused{{ pausedCount() !== null ? ' (' + pausedCount() + ')' : '' }}</option>
+  </select>
+  @if (hasFilters()) {
+    <button type="button" class="btn btn-sm" (click)="clearFilters()">Clear filters</button>
+  }
+</div>
+
+<div class="health-grid">
+  <section>
+    <h2 class="block-title">Numbers by tenant</h2>
+    <article class="card table-card">
+      <div class="table-wrap" [class.is-loading]="loading() && rows().length">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Tenant</th><th>Quality</th><th class="text-right">Sent</th><th class="text-right">Delivered</th>
+              <th class="text-right">Failed</th><th class="text-right">Opt-outs</th><th>Marketing</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (loadError()) {
+              <tr><td colspan="7"><div class="empty error">{{ loadError() }} <button type="button" class="btn btn-xs" (click)="load()">Try again</button></div></td></tr>
+            } @else {
+              @for (row of rows(); track row.tenantId) {
+                <tr class="pick" [class.picked]="row.tenantId === selectedId()" tabindex="0"
+                    (click)="select(row.tenantId)" (keydown.enter)="select(row.tenantId)">
+                  <td><strong class="cell-title">{{ row.tenantName }}</strong></td>
+                  <td>
+                    @if (row.quality) {
+                      <span [class]="'badge no-dot badge-' + qualityTones[row.quality]">{{ qualityLabels[row.quality] }}</span>
+                    } @else { <span class="muted">—</span> }
+                  </td>
+                  <td class="text-right">{{ row.sent | number }}</td>
+                  <td class="text-right">{{ row.deliveryRate !== null ? row.deliveryRate + '%' : '—' }}</td>
+                  <td class="text-right" [class.negative]="row.failed > 0">{{ row.failed | number }}</td>
+                  <td class="text-right">{{ row.optOutRate !== null ? row.optOutRate + '%' : (row.optOuts | number) }}</td>
+                  <td>
+                    <span [class]="'badge no-dot ' + (row.marketing === 'PAUSED' ? 'badge-danger' : 'badge-success')">
+                      {{ row.marketing === 'PAUSED' ? 'Paused' : 'Active' }}
+                    </span>
+                  </td>
+                </tr>
+              } @empty {
+                <tr class="no-hover"><td colspan="7">
+                  <div class="empty">
+                    @if (loading()) { Loading… }
+                    @else if (hasFilters()) { No tenants match these filters. }
+                    @else { No tenant sent messages in this period. }
+                  </div>
+                </td></tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (meta(); as m) {
+        @if (m.totalPages > 1) {
+          <footer class="table-foot">
+            <span class="muted">{{ m.totalRecords }} tenants</span>
+            <div class="pager">
+              <button type="button" class="btn btn-xs" [disabled]="!m.hasPreviousPage || loading()" (click)="goToPage(m.page - 1)">Previous</button>
+              <span>Page {{ m.page }} of {{ m.totalPages }}</span>
+              <button type="button" class="btn btn-xs" [disabled]="!m.hasNextPage || loading()" (click)="goToPage(m.page + 1)">Next</button>
+            </div>
+          </footer>
+        }
+      }
+    </article>
+  </section>
+
+  @if (selectedId()) {
+    <aside class="side">
+      <h2 class="block-title">{{ detail()?.tenantName || selectedRow()?.tenantName || 'Tenant' }}</h2>
+
+      @if (detailError()) {
+        <div class="card side-card"><p class="empty error">{{ detailError() }} <button type="button" class="btn btn-xs" (click)="loadDetail()">Try again</button></p></div>
+      } @else if (detail(); as d) {
+        <article class="card side-card">
+          <dl class="rows">
+            <div>
+              <dt>Marketing campaigns</dt>
+              <dd><span [class]="'badge no-dot ' + (d.marketing === 'PAUSED' ? 'badge-danger' : 'badge-success')">{{ d.marketing === 'PAUSED' ? 'Paused' : 'Active' }}</span></dd>
+            </div>
+            @if (d.marketing === 'PAUSED' && d.pauseReason) {
+              <div class="reason"><dt>Why paused</dt><dd>{{ d.pauseReason }}</dd></div>
+            }
+            <div>
+              <dt>Daily limit</dt>
+              <dd>
+                @if (canManage) {
+                  <select class="select select-sm" aria-label="Daily limit" [disabled]="saving()" (change)="setDailyLimit($any($event.target).value)">
+                    <option value="" [selected]="d.customLimit === false">Platform default{{ d.customLimit === false && d.dailyLimit !== null ? ' (' + d.dailyLimit + ')' : '' }}</option>
+                    @for (n of dailyLimits(); track n) {
+                      <option [value]="n" [selected]="d.customLimit !== false && d.dailyLimit === n">{{ n | number }}</option>
+                    }
+                  </select>
+                } @else {
+                  {{ d.dailyLimit !== null ? (d.dailyLimit | number) : '—' }}
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>Approval</dt>
+              <dd>
+                @if (canManage) {
+                  <select class="select select-sm" aria-label="Approval mode" [disabled]="saving()" (change)="setApprovalMode($any($event.target).value)">
+                    @for (m of approvalModes; track m[0]) {
+                      <option [value]="m[0]" [selected]="d.approvalMode === m[0]">{{ m[1] }}</option>
+                    }
+                  </select>
+                } @else {
+                  {{ d.approvalMode ? approvalModeLabels[d.approvalMode] : '—' }}
+                }
+              </dd>
+            </div>
+            @if (d.creditBalance) {
+              <div><dt>Campaign credit</dt><dd>{{ formatMoney(d.creditBalance) }}</dd></div>
+            }
+          </dl>
+
+          @if (panelForm() === 'pause') {
+            <form class="stack side-form" [formGroup]="pauseForm" (ngSubmit)="pause()">
+              <label class="field">
+                <span>Why pause marketing?</span>
+                <textarea class="input" rows="2" formControlName="reason" maxlength="300" placeholder="e.g. Delivery dropped below 85%"></textarea>
+                @if (pauseForm.controls.reason.touched && pauseForm.controls.reason.invalid) {
+                  <small class="negative">Give a reason of at least 3 characters.</small>
+                }
+              </label>
+              <p class="muted small">Scheduled campaigns wait until marketing is resumed.</p>
+              @if (formError()) { <p class="notice danger" role="alert">{{ formError() }}</p> }
+              <div class="side-actions">
+                <button type="submit" class="btn btn-danger btn-sm" [disabled]="saving()">{{ saving() ? 'Pausing…' : 'Pause marketing' }}</button>
+                <button type="button" class="btn btn-sm" (click)="closeForm()">Cancel</button>
+              </div>
+            </form>
+          } @else if (panelForm() === 'message') {
+            <form class="stack side-form" [formGroup]="messageForm" (ngSubmit)="sendMessage()">
+              <label class="field">
+                <span>Subject</span>
+                <input class="input" formControlName="subject" maxlength="150" placeholder="About your WhatsApp campaigns" />
+                @if (messageForm.controls.subject.touched && messageForm.controls.subject.invalid) {
+                  <small class="negative">At least 3 characters.</small>
+                }
+              </label>
+              <label class="field">
+                <span>Message</span>
+                <textarea class="input" rows="4" formControlName="message" maxlength="2000"></textarea>
+                @if (messageForm.controls.message.touched && messageForm.controls.message.invalid) {
+                  <small class="negative">At least 5 characters.</small>
+                }
+              </label>
+              <p class="muted small">Sent by e-mail{{ d.ownerEmail ? ' to ' + d.ownerEmail : ' to the owner' }}.</p>
+              @if (formError()) { <p class="notice danger" role="alert">{{ formError() }}</p> }
+              <div class="side-actions">
+                <button type="submit" class="btn btn-primary btn-sm" [disabled]="saving()">{{ saving() ? 'Sending…' : 'Send e-mail' }}</button>
+                <button type="button" class="btn btn-sm" (click)="closeForm()">Cancel</button>
+              </div>
+            </form>
+          } @else {
+            <div class="side-actions">
+              @if (canManage) {
+                @if (d.marketing === 'PAUSED') {
+                  <button type="button" class="btn btn-primary btn-sm" [disabled]="saving()" (click)="resume()">{{ saving() ? 'Resuming…' : 'Resume sending' }}</button>
+                } @else {
+                  <button type="button" class="btn btn-sm" (click)="openForm('pause')">Pause marketing</button>
+                }
+              }
+              @if (canMessage) {
+                <button type="button" class="btn btn-sm" (click)="openForm('message')">Message owner</button>
+              }
+              <a class="btn btn-sm" routerLink="/super-admin/tenants" [queryParams]="{ tenant: d.tenantId }">Open tenant</a>
+            </div>
+          }
+        </article>
+
+        <h2 class="block-title">Why messages failed</h2>
+        <article class="card side-card">
+          @if (d.failureReasons.length) {
+            <dl class="rows">
+              @for (r of d.failureReasons; track r.label) {
+                <div><dt>{{ r.label }}</dt><dd>{{ r.count | number }}</dd></div>
+              }
+            </dl>
+          } @else {
+            <p class="muted small">No failed messages in this period.</p>
+          }
+        </article>
+      } @else {
+        <div class="card side-card"><p class="muted">Loading…</p></div>
+      }
+    </aside>
+  }
+</div>

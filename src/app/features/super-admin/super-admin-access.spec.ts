@@ -30,6 +30,11 @@ describe('super-admin page access', () => {
     expect(open).toEqual(['tenants', 'onboarding', 'messaging', 'tickets', 'account']);
   });
 
+  it('gives a sub-page the same access as its section', () => {
+    expect(canOpenPage(SUPPORT, 'messaging/campaigns/:id')).toBe(true);
+    expect(canOpenPage(authWith({ TENANTS: 'VIEW' }), 'messaging/campaigns/:id')).toBe(false);
+  });
+
   it('sends each user to the first page they may open', () => {
     expect(firstOpenPage(SUPPORT)).toBe('/super-admin/tenants');
     expect(firstOpenPage(authWith({ DASHBOARD: 'VIEW', TENANTS: 'FULL' }))).toBe(
