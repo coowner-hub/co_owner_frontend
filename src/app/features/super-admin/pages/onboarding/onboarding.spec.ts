@@ -83,7 +83,14 @@ describe('Onboarding pipeline', () => {
   it('shows the stage funnel with API counts, and lists stuck tenants first', async () => {
     const fixture = await setup();
     const page = fixture.componentInstance;
-    expect(page.funnel().map((s) => s.count)).toEqual([5, 0, 4, 3, 6]);
+    // Cumulative: each step counts tenants who reached it (columns 5, 0, 4, 3, 6).
+    expect(page.funnel().map((s) => s.label)).toEqual([
+      'Created tenants',
+      'Login tenants',
+      'Managers & staff added',
+      'Active',
+    ]);
+    expect(page.funnel().map((s) => s.count)).toEqual([18, 13, 13, 9]);
     expect(page.stuckCount()).toBe(2);
     expect(page.stuckRows().map((r) => r.name)).toEqual(['Brow Bar']);
     expect(page.onTrackRows().map((r) => r.name)).toEqual([
@@ -108,19 +115,47 @@ describe('Onboarding pipeline', () => {
     expect(text).toContain('Bill on more days');
   });
 
-  it('filters by a funnel stage, and clicking it again shows all', async () => {
+  it('lists everyone who reached a step, and clicking it again shows all', async () => {
     const fixture = await setup();
     const page = fixture.componentInstance;
-    page.setStage('SET_UP');
-    let req = http.expectOne((r) => r.url === `${base}/pipeline`);
-    expect(req.request.params.get('stage')).toBe('SET_UP');
-    req.flush(ok([], META));
+    page.setStep('TEAM_ADDED');
+    const reqs = http.match((r) => r.url === `${base}/pipeline`);
+    expect(reqs.map((r) => r.request.params.get('stage'))).toEqual([
+      'SET_UP',
+      'FIRST_BILL',
+      'ACTIVE',
+    ]);
+    reqs.forEach((r) => r.flush(ok([], META)));
     expect(page.hasFilters()).toBe(true);
 
-    page.setStage('SET_UP');
-    req = http.expectOne((r) => r.url === `${base}/pipeline`);
+    page.setStep('TEAM_ADDED');
+    const req = http.expectOne((r) => r.url === `${base}/pipeline`);
     expect(req.request.params.get('stage')).toBeNull();
     req.flush(ok([], META));
+  });
+
+  it('sends no stage for Created, since every tenant was created', async () => {
+    const fixture = await setup();
+    fixture.componentInstance.setStep('CREATED');
+    const req = http.expectOne((r) => r.url === `${base}/pipeline`);
+    expect(req.request.params.get('stage')).toBeNull();
+    req.flush(ok([], META));
+  });
+
+  it('asks for first-bill and active tenants when Active is picked, and joins them', async () => {
+    const fixture = await setup();
+    const page = fixture.componentInstance;
+    page.setStep('ACTIVE');
+    const reqs = http.match((r) => r.url === `${base}/pipeline`);
+    expect(reqs.map((r) => r.request.params.get('stage'))).toEqual(['FIRST_BILL', 'ACTIVE']);
+    reqs[0].flush(ok([row('Brow Bar', 'FIRST_BILL')], { ...META, totalRecords: 1 }));
+    reqs[1].flush(ok([row('Glow Salon', 'ACTIVE')], { ...META, totalRecords: 1 }));
+    expect(page.rows().map((r) => r.name)).toEqual(['Brow Bar', 'Glow Salon']);
+    expect(page.meta()?.totalRecords).toBe(2);
+    expect(page.rows().map((r) => page.stepNames[page.stepOf(r.stage)])).toEqual([
+      'Active',
+      'Active',
+    ]);
   });
 
   it('nudges a tenant and offers to send anyway after a 409', async () => {

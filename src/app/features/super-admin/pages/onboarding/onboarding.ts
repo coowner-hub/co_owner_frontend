@@ -2,6 +2,7 @@ import { Component, DestroyRef, HostListener, computed, inject, signal } from '@
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
 
 import { PaginationMeta } from '../../../../core/models/api.model';
 import { AuthService } from '../../../../core/services/auth.service';
@@ -12,13 +13,18 @@ import {
   NudgeChannel,
   ONBOARDING_RANGES,
   ONBOARDING_RANGE_LABELS,
-  ONBOARDING_STAGES,
   ONBOARDING_STAGE_HINTS,
-  ONBOARDING_STAGE_LABELS,
+  ONBOARDING_STEPS,
+  ONBOARDING_STEP_HINTS,
+  ONBOARDING_STEP_LABELS,
+  ONBOARDING_STEP_NAMES,
   OnboardingRange,
   OnboardingRow,
   OnboardingStage,
+  OnboardingStep,
   OnboardingSummary,
+  stagesReached,
+  stepOf,
 } from '../../models/onboarding.model';
 import { IndustriesService } from '../../services/industries.service';
 import { OnboardingService } from '../../services/onboarding.service';
@@ -27,7 +33,7 @@ import { OnboardingService } from '../../services/onboarding.service';
 const PAGE_SIZE = 100;
 
 interface FunnelStep {
-  stage: OnboardingStage;
+  step: OnboardingStep;
   label: string;
   hint: string;
   /** From `meta.columns`, so it counts tenants not loaded yet. */
@@ -52,9 +58,10 @@ export class Onboarding {
   private readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder).nonNullable;
 
-  readonly stages = ONBOARDING_STAGES;
-  readonly stageLabels = ONBOARDING_STAGE_LABELS;
+  readonly steps = ONBOARDING_STEPS;
+  readonly stepNames = ONBOARDING_STEP_NAMES;
   readonly stageHints = ONBOARDING_STAGE_HINTS;
+  readonly stepOf = stepOf;
   readonly ranges = ONBOARDING_RANGES;
   readonly rangeLabels = ONBOARDING_RANGE_LABELS;
   readonly formatDateTime = formatDateTime;
@@ -95,17 +102,17 @@ export class Onboarding {
   readonly industry = signal('');
   readonly search = signal('');
   readonly stuckOnly = signal(false);
-  /** The funnel step picked, if any (the API's `stage` filter). */
-  readonly stage = signal<OnboardingStage | ''>('');
+  /** The funnel step picked, if any (sent as the API's `stage` filter). */
+  readonly step = signal<OnboardingStep | ''>('');
   readonly industries = signal<Industry[]>([]);
 
   readonly hasFilters = computed(
-    () => !!this.search().trim() || !!this.industry() || this.stuckOnly() || !!this.stage(),
+    () => !!this.search().trim() || !!this.industry() || this.stuckOnly() || !!this.step(),
   );
 
-  /** Click a funnel step to show only that stage; click it again to show all. */
-  setStage(stage: OnboardingStage): void {
-    this.stage.update((current) => (current === stage ? '' : stage));
+  /** Click a funnel step to show only that step; click it again to show all. */
+  setStep(step: OnboardingStep): void {
+    this.step.update((current) => (current === step ? '' : step));
     this.loadPipeline();
   }
 
@@ -134,7 +141,7 @@ export class Onboarding {
     this.search.set('');
     this.industry.set('');
     this.stuckOnly.set(false);
-    this.stage.set('');
+    this.step.set('');
     this.load();
   }
 
@@ -165,43 +172,58 @@ export class Onboarding {
   loadPipeline(page = 1): void {
     this.loading.set(true);
     this.loadError.set('');
-    this.api
-      .pipeline({
-        range: this.range(),
-        industry: this.industry(),
-        search: this.search().trim(),
-        stuck: this.stuckOnly() || undefined,
-        stage: this.stage(),
-        page,
-        limit: PAGE_SIZE,
-      })
-      .subscribe({
-        next: ({ data, meta, columns }) => {
-          this.rows.set(page === 1 ? data : [...this.rows(), ...data]);
-          this.meta.set(meta);
-          this.columnCounts.set(columns);
-          this.loading.set(false);
-          // Keep the open drawer in step with the fresh data.
-          const open = this.selected();
-          if (open)
-            this.selected.set(this.rows().find((r) => r.tenantId === open.tenantId) ?? open);
-        },
-        error: (err) => {
-          this.loadError.set(apiErrorMessage(err, 'Couldn’t load the pipeline.'));
-          this.loading.set(false);
-        },
-      });
+    const step = this.step();
+    // A step lists everyone who reached it. The API filters by one stage, so ask for each stage
+    // from that step on and join the pages; Created is everyone, so it sends no stage at all.
+    const stages: (OnboardingStage | undefined)[] =
+      step && step !== 'CREATED' ? stagesReached(step) : [undefined];
+    const query = {
+      range: this.range(),
+      industry: this.industry(),
+      search: this.search().trim(),
+      stuck: this.stuckOnly() || undefined,
+      page,
+      limit: PAGE_SIZE,
+    };
+    forkJoin(stages.map((stage) => this.api.pipeline({ ...query, stage }))).subscribe({
+      next: (pages) => {
+        const data = pages.flatMap((p) => p.data);
+        const meta: PaginationMeta = {
+          ...pages[0].meta,
+          totalRecords: pages.reduce((sum, p) => sum + (p.meta?.totalRecords ?? 0), 0),
+          hasNextPage: pages.some((p) => p.meta?.hasNextPage),
+        };
+        const columns = pages[0].columns;
+        this.rows.set(page === 1 ? data : [...this.rows(), ...data]);
+        this.meta.set(meta);
+        this.columnCounts.set(columns);
+        this.loading.set(false);
+        // Keep the open drawer in step with the fresh data.
+        const open = this.selected();
+        if (open) this.selected.set(this.rows().find((r) => r.tenantId === open.tenantId) ?? open);
+      },
+      error: (err) => {
+        this.loadError.set(apiErrorMessage(err, 'Couldn’t load the pipeline.'));
+        this.loading.set(false);
+      },
+    });
   }
 
-  /** The funnel above the list: each stage with its count (from `meta.columns` when given). */
+  /**
+   * The funnel above the list: how many tenants reached each step (it or a later one), from
+   * `meta.columns` when given.
+   */
   readonly funnel = computed<FunnelStep[]>(() => {
     const rows = this.rows();
     const counts = this.columnCounts();
-    return ONBOARDING_STAGES.map((stage) => ({
-      stage,
-      label: ONBOARDING_STAGE_LABELS[stage],
-      hint: ONBOARDING_STAGE_HINTS[stage],
-      count: counts[stage] ?? rows.filter((r) => r.stage === stage).length,
+    return ONBOARDING_STEPS.map((step) => ({
+      step,
+      label: ONBOARDING_STEP_LABELS[step],
+      hint: ONBOARDING_STEP_HINTS[step],
+      count: stagesReached(step).reduce(
+        (sum, stage) => sum + (counts[stage] ?? rows.filter((r) => r.stage === stage).length),
+        0,
+      ),
     }));
   });
 
@@ -254,13 +276,13 @@ export class Onboarding {
     const days = row.daysSinceSignup;
     const text = days === null ? '—' : days === 0 ? 'Today' : days === 1 ? 'Day 1' : `Day ${days}`;
     if (row.stuck) return { text, tone: 'danger' };
-    if (row.stage === 'ACTIVE') return { text, tone: 'success' };
+    if (stepOf(row.stage) === 'ACTIVE') return { text, tone: 'success' };
     if (days !== null && days >= 3) return { text, tone: 'warning' };
     return { text, tone: 'neutral' };
   }
 
-  stageIndex(stage: OnboardingStage): number {
-    return ONBOARDING_STAGES.indexOf(stage);
+  stepIndex(stage: OnboardingStage): number {
+    return ONBOARDING_STEPS.indexOf(stepOf(stage));
   }
 
   // ---------- Detail + nudge ----------

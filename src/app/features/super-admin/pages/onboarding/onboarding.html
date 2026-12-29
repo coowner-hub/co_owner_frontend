@@ -93,13 +93,13 @@
 
   <!-- ============ FUNNEL ============ -->
   <nav class="funnel" aria-label="Onboarding stages">
-    @for (step of funnel(); track step.stage; let i = $index) {
-      <button type="button" class="step" [class.on]="stage() === step.stage" [class.empty]="!step.count"
-              [attr.aria-pressed]="stage() === step.stage" [title]="step.hint" (click)="setStage(step.stage)">
+    @for (s of funnel(); track s.step; let i = $index) {
+      <button type="button" class="step" [class.on]="step() === s.step" [class.empty]="!s.count"
+              [attr.aria-pressed]="step() === s.step" [title]="s.hint" (click)="setStep(s.step)">
         <span class="step-index">{{ i + 1 }}</span>
         <span class="step-text">
-          <span class="step-label">{{ step.label }}</span>
-          <strong>{{ step.count }}</strong>
+          <span class="step-label">{{ s.label }}</span>
+          <strong>{{ s.count }}</strong>
         </span>
       </button>
     }
@@ -134,7 +134,7 @@
             } @else {
               @let item = entry.item;
               @let w = waiting(item);
-              @let current = stageIndex(item.stage);
+              @let current = stepIndex(item.stage);
               <tr class="clickable" [class.stuck-row]="item.stuck" [class.selected]="selected()?.tenantId === item.tenantId"
                   (click)="open(item)">
                 <td>
@@ -144,12 +144,12 @@
                   </span>
                 </td>
                 <td>
-                  <span class="steps" [attr.aria-label]="'Stage ' + (current + 1) + ' of ' + stages.length + ': ' + stageLabels[item.stage]">
-                    @for (s of stages; track s; let i = $index) {
+                  <span class="steps" [attr.aria-label]="'Step ' + (current + 1) + ' of ' + steps.length + ': ' + stepNames[stepOf(item.stage)]">
+                    @for (s of steps; track s; let i = $index) {
                       <i [class.done]="i <= current" [class.late]="item.stuck && i === current + 1"></i>
                     }
                   </span>
-                  <span class="cell-sub">{{ stageLabels[item.stage] }}</span>
+                  <span class="cell-sub">{{ stepNames[stepOf(item.stage)] }}</span>
                 </td>
                 <td><span [class]="'badge no-dot badge-' + w.tone">{{ w.text }}</span></td>
                 <td class="next-cell" [title]="item.nextStep">{{ item.nextStep || '—' }}</td>
@@ -214,7 +214,7 @@
 
     <div class="drawer-body">
       <div class="drawer-badges">
-        <span class="badge no-dot badge-neutral">{{ stageLabels[item.stage] }}</span>
+        <span class="badge no-dot badge-neutral">{{ stepNames[stepOf(item.stage)] }}</span>
         <span [class]="'badge no-dot badge-' + w.tone">{{ item.stuck ? 'Stuck · ' + w.text : w.text + ' since sign-up' }}</span>
         @if (item.daysToFirstBill !== null) {
           <span class="badge no-dot badge-info">First bill on day {{ item.daysToFirstBill }}</span>
