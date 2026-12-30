@@ -23,7 +23,8 @@ import {
   APPROVAL_MODE_LABELS,
   ApprovalMode,
   MarketingStatus,
-  MessagingRange,
+  HEALTH_SORTS,
+  MessagingPeriod,
   QUALITIES,
   QUALITY_LABELS,
   QUALITY_TONES,
@@ -34,6 +35,8 @@ import {
   TenantHealthUpdate,
 } from '../../../models/campaign.model';
 import { CampaignsService } from '../../../services/campaigns.service';
+import { MessagingFilters } from '../messaging-filters';
+import { PeriodPicker } from '../period-picker/period-picker';
 
 const PAGE_SIZE = 20;
 /** Daily limit choices; the tenant's own value is added when it isn't one of these. */
@@ -45,7 +48,7 @@ type PanelForm = 'pause' | 'message' | null;
 @Component({
   selector: 'app-tenant-health',
   standalone: true,
-  imports: [DecimalPipe, ReactiveFormsModule, RouterLink],
+  imports: [DecimalPipe, ReactiveFormsModule, RouterLink, PeriodPicker],
   templateUrl: './tenant-health.html',
   styleUrl: '../messaging-tabs.css',
 })
@@ -54,7 +57,7 @@ export class TenantHealth {
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly auth = inject(AuthService);
 
-  readonly range = input<MessagingRange>('today');
+  readonly period = input<MessagingPeriod>({ range: 'today' });
   readonly industry = input('');
   readonly notify = output<{ message: string; error?: boolean }>();
 
@@ -77,6 +80,10 @@ export class TenantHealth {
   readonly search = signal('');
   readonly quality = signal<Quality | ''>('');
   readonly marketing = signal<MarketingStatus | ''>('');
+  readonly sort = signal('');
+  readonly sorts = HEALTH_SORTS;
+  /** Period and business type live on the page, shared with the header cards. */
+  readonly filters = inject(MessagingFilters);
   readonly page = signal(1);
   private searchTimer?: ReturnType<typeof setTimeout>;
 
@@ -109,7 +116,7 @@ export class TenantHealth {
 
   constructor() {
     effect(() => {
-      this.range();
+      this.period();
       this.industry();
       untracked(() => {
         this.page.set(1);
@@ -121,16 +128,23 @@ export class TenantHealth {
 
   private query(): TenantHealthQuery {
     return {
-      range: this.range(),
+      ...this.period(),
       industry: this.industry(),
       search: this.search().trim(),
       quality: this.quality(),
       marketing: this.marketing(),
+      sort: this.sort(),
     };
   }
 
   hasFilters(): boolean {
-    return !!(this.search().trim() || this.quality() || this.marketing());
+    return !!(
+      this.search().trim() ||
+      this.quality() ||
+      this.marketing() ||
+      this.sort() ||
+      this.industry()
+    );
   }
 
   load(): void {
@@ -172,11 +186,25 @@ export class TenantHealth {
     this.reload();
   }
 
+  setSort(value: string): void {
+    this.sort.set(value);
+    this.reload();
+  }
+
+  /** Business type is shared with the header cards; changing it reloads both. */
+  setIndustry(value: string): void {
+    this.filters.setIndustry(value);
+  }
+
   clearFilters(): void {
+    const hadIndustry = !!this.industry();
     this.search.set('');
     this.quality.set('');
     this.marketing.set('');
-    this.reload();
+    this.sort.set('');
+    // Clearing the business type reloads the list through the `industry` input.
+    if (hadIndustry) this.filters.setIndustry('');
+    else this.reload();
   }
 
   private reload(): void {
@@ -209,7 +237,7 @@ export class TenantHealth {
     const id = this.selectedId();
     if (!id) return;
     this.detailError.set('');
-    this.api.tenantHealthDetail(id, this.range()).subscribe({
+    this.api.tenantHealthDetail(id, this.period()).subscribe({
       next: (d) => {
         if (this.selectedId() === id) this.detail.set(d);
       },

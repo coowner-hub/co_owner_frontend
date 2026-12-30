@@ -1,0 +1,180 @@
+/* WhatsApp's own chat colours (not theme tokens), so the preview looks like the real app. */
+:host {
+  --wa-wall: #efeae2;
+  --wa-dots: rgba(0, 0, 0, 0.045);
+  --wa-bubble: #ffffff;
+  --wa-text: #111b21;
+  --wa-muted: #667781;
+  --wa-bar: #008069;
+  --wa-var: rgba(0, 128, 105, 0.12);
+  display: block;
+}
+
+:host-context([data-theme='dark']) {
+  --wa-wall: #0b141a;
+  --wa-dots: rgba(255, 255, 255, 0.035);
+  --wa-bubble: #202c33;
+  --wa-text: #e9edef;
+  --wa-muted: #8696a0;
+  --wa-bar: #202c33;
+  --wa-var: rgba(0, 168, 132, 0.22);
+}
+
+.wa {
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background-color: var(--wa-wall);
+  background-image: radial-gradient(var(--wa-dots) 1.2px, transparent 1.2px);
+  background-size: 14px 14px;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif;
+}
+
+.wa.phone {
+  max-width: 340px;
+  margin: 0 auto;
+  border: 8px solid #1f2329;
+  border-radius: 30px;
+  box-shadow: var(--shadow-md, 0 8px 24px rgba(0, 0, 0, 0.18));
+}
+
+.wa-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--wa-bar);
+  color: #fff;
+}
+
+.wa-back {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.wa-avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--color-highlight);
+  font-weight: 700;
+}
+
+.wa-who {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.wa-who small {
+  font-size: var(--fs-xs);
+  opacity: 0.8;
+}
+
+.wa-chat {
+  padding: 14px 12px 16px 18px;
+}
+
+.phone .wa-chat {
+  min-height: 300px;
+}
+
+.wa-hint {
+  margin: 40px 0;
+  color: var(--wa-muted);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+
+/* A received message: white bubble, tail on the top-left. */
+.wa-bubble {
+  position: relative;
+  max-width: 92%;
+  width: fit-content;
+  padding: 7px 9px 6px;
+  border-radius: 0 8px 8px 8px;
+  background: var(--wa-bubble);
+  color: var(--wa-text);
+  box-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
+  font-size: var(--fs-base);
+  line-height: 1.4;
+}
+
+.wa-bubble::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -8px;
+  border-top: 8px solid var(--wa-bubble);
+  border-left: 8px solid transparent;
+}
+
+.wa-header,
+.wa-body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wa-header {
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+
+.wa-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.wa-footer {
+  color: var(--wa-muted);
+  font-size: var(--fs-sm);
+}
+
+.wa-time {
+  margin-left: auto;
+  color: var(--wa-muted);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+.b {
+  font-weight: 700;
+}
+
+.i {
+  font-style: italic;
+}
+
+.s {
+  text-decoration: line-through;
+}
+
+code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.92em;
+}
+
+/* Variables: filled from the example values, softly marked so staff can see what changes. */
+.var {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: var(--wa-var);
+}
+
+.var.empty {
+  color: var(--color-warning);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.9em;
+}

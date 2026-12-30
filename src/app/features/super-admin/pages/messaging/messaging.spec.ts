@@ -15,6 +15,7 @@ import {
 import { rate, readSystemStatus } from '../../utils/messaging-read';
 import { submittedLabel } from './campaign-queue/campaign-queue';
 import { Messaging } from './messaging';
+import { datesLabel, periodFromDates } from './messaging-filters';
 import { fillPlaceholders, placeholderCount } from './messaging-templates/messaging-templates';
 
 const api = environment.apiUrl;
@@ -138,9 +139,57 @@ describe('Messaging', () => {
     flushOverview();
     http.expectOne((r) => r.url === `${base}/campaigns`).flush(ok([], META));
     fixture.componentInstance.setRange('7d');
+    await fixture.whenStable();
     expect(http.expectOne((r) => r.url === `${base}/overview`).request.params.get('range')).toBe(
       '7d',
     );
+  });
+
+  it('sends custom dates as from / to India days instead of a range', async () => {
+    const fixture = await setup();
+    flushOverview();
+    http.expectOne((r) => r.url === `${base}/campaigns`).flush(ok([], META));
+    const filters = fixture.componentInstance.filters;
+    filters.setRange('custom');
+    filters.setDates('2026-12-01', '2026-12-15');
+    await fixture.whenStable();
+    const req = http.match((r) => r.url === `${base}/overview`).pop()!;
+    expect(req.request.params.get('range')).toBeNull();
+    expect(req.request.params.get('from')).toBe('2026-11-30T18:30:00.000Z');
+    expect(req.request.params.get('to')).toBe('2026-12-15T18:29:59.999Z');
+    flushOverview();
+    expect(fixture.componentInstance.sentLabel()).toBe('Sent · 1 Dec – 15 Dec');
+  });
+
+  it('filters tenant health by business type and sort from its own bar', async () => {
+    const fixture = await setup(() => true, 'health');
+    flushOverview();
+    http.expectOne((r) => r.url === `${base}/tenant-health`).flush(ok([], META));
+    const el = fixture.nativeElement as HTMLElement;
+    // The bar holds the period and business type, so the header doesn't repeat them.
+    expect(el.querySelector('.page-header [aria-label="Industry"]')).toBeNull();
+    expect(el.querySelector('.filter-bar [aria-label="Business type"]')).not.toBeNull();
+    expect(el.querySelector('.filter-bar app-period-picker')).not.toBeNull();
+
+    fixture.componentInstance.filters.setIndustry('SALON');
+    await fixture.whenStable();
+    const list = http.expectOne((r) => r.url === `${base}/tenant-health`);
+    expect(list.request.params.get('industry')).toBe('SALON');
+    list.flush(ok([], META));
+    // The header cards follow the same business type.
+    expect(
+      http
+        .match((r) => r.url === `${base}/overview`)
+        .pop()!
+        .request.params.get('industry'),
+    ).toBe('SALON');
+
+    const sort = el.querySelector('.filter-bar [aria-label="Sort by"]') as HTMLSelectElement;
+    sort.value = 'failed';
+    sort.dispatchEvent(new Event('change'));
+    const sorted = http.expectOne((r) => r.url === `${base}/tenant-health`);
+    expect(sorted.request.params.get('sort')).toBe('failed');
+    sorted.flush(ok([], META));
   });
 
   it('shows tenant health with the worst tenant opened in the side panel', async () => {
@@ -323,6 +372,16 @@ describe('messaging helpers', () => {
       ['Webhooks', '2 failed', 'DEGRADED'],
     ]);
     expect(s.status).toBe('DEGRADED');
+  });
+
+  it('turns custom dates into India-day bounds and a label', () => {
+    expect(periodFromDates('2026-12-01', '2026-12-01')).toEqual({
+      from: '2026-11-30T18:30:00.000Z',
+      to: '2026-12-01T18:29:59.999Z',
+    });
+    expect(datesLabel('2026-12-01', '2026-12-15', '2026-12-30')).toBe('1 Dec – 15 Dec');
+    expect(datesLabel('2025-12-20', '2026-01-05', '2026-12-30')).toBe('20 Dec 2025 – 5 Jan');
+    expect(datesLabel('2026-12-03', '2026-12-03', '2026-12-30')).toBe('3 Dec');
   });
 
   it('counts and fills template placeholders', () => {

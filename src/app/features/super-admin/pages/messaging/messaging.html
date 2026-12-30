@@ -7,17 +7,16 @@
     </div>
     @if (canView && isReportTab()) {
       <div class="page-actions">
-        <select class="select select-sm" aria-label="Period" (change)="setRange($any($event.target).value)">
-          @for (r of ranges; track r.value) {
-            <option [value]="r.value" [selected]="r.value === range()">{{ r.label }}</option>
-          }
-        </select>
+        <!-- Tenant health has the period and business type in its own filter bar. -->
+        @if (tab() !== 'health') {
+        <app-period-picker />
         <select class="select select-sm" aria-label="Industry" [class.filter-on]="industry()" (change)="setIndustry($any($event.target).value)">
           <option value="" [selected]="!industry()">All industries</option>
           @for (i of industries(); track i.code) {
             <option [value]="i.code" [selected]="i.code === industry()">{{ i.name }}</option>
           }
         </select>
+        }
         <button type="button" class="btn btn-sm" [disabled]="exporting()" (click)="exportCsv()">
           {{ exporting() ? 'Exporting…' : 'Export' }}
         </button>
@@ -44,7 +43,7 @@
     @let o = overview();
     <div class="kpi-grid">
       <article class="card kpi kpi-featured">
-        <span class="kpi-label">Sent {{ rangeLabel().toLowerCase() }}</span>
+        <span class="kpi-label">{{ sentLabel() }}</span>
         <span class="kpi-value">{{ o?.sent != null ? (o!.sent! | number) : (o ? '—' : '…') }}</span>
         @if (o?.sentChange != null) {
           <small class="kpi-note" [class.positive]="o!.sentChange! > 0" [class.negative]="o!.sentChange! < 0">
@@ -98,11 +97,11 @@
     }
 
     @case ('health') {
-      <app-tenant-health [range]="range()" [industry]="industry()" (notify)="showToast($event)" />
+      <app-tenant-health [period]="filters.period()" [industry]="industry()" (notify)="showToast($event)" />
     }
 
     @case ('costs') {
-      <app-messaging-costs [range]="range()" [industry]="industry()" />
+      <app-messaging-costs [period]="filters.period()" [periodLabel]="filters.label()" [industry]="industry()" />
     }
 
     @case ('templates') {

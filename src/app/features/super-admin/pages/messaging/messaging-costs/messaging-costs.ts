@@ -20,8 +20,7 @@ import {
   CostQuery,
   CostRow,
   CostTotals,
-  MESSAGING_RANGES,
-  MessagingRange,
+  MessagingPeriod,
 } from '../../../models/campaign.model';
 import { CampaignsService } from '../../../services/campaigns.service';
 
@@ -38,7 +37,9 @@ const PAGE_SIZE = 20;
 export class MessagingCosts {
   private readonly api = inject(CampaignsService);
 
-  readonly range = input<MessagingRange>('today');
+  readonly period = input<MessagingPeriod>({ range: 'today' });
+  /** "Today", "Last 7 days" or "1 Dec – 15 Dec", from the page's filters. */
+  readonly periodLabel = input('Today');
   readonly industry = input('');
 
   readonly sorts = COST_SORTS;
@@ -55,9 +56,11 @@ export class MessagingCosts {
   readonly page = signal(1);
   private searchTimer?: ReturnType<typeof setTimeout>;
 
-  readonly rangeLabel = computed(
-    () => MESSAGING_RANGES.find((r) => r.value === this.range())?.label.toLowerCase() ?? '',
-  );
+  /** Presets read in lower case ("all tenants, last 7 days"); dates keep their capitals. */
+  readonly rangeLabel = computed(() => {
+    const label = this.periodLabel();
+    return /^\d/.test(label) ? label : label.toLowerCase();
+  });
 
   /** Cost per message from the totals, or worked out from them. */
   readonly costPerMessage = computed(() => {
@@ -69,7 +72,7 @@ export class MessagingCosts {
 
   constructor() {
     effect(() => {
-      this.range();
+      this.period();
       this.industry();
       untracked(() => {
         this.page.set(1);
@@ -81,7 +84,7 @@ export class MessagingCosts {
 
   private query(): CostQuery {
     return {
-      range: this.range(),
+      ...this.period(),
       industry: this.industry(),
       search: this.search().trim(),
       sort: this.sort(),

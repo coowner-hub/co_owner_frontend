@@ -24,6 +24,7 @@ import {
   TemplateStatus,
 } from '../../../models/messaging.model';
 import { MessagingService } from '../../../services/messaging.service';
+import { WaMessage } from '../wa-message/wa-message';
 
 /** The highest {{n}} placeholder in the text: "Hi {{1}}, pay {{2}}" → 2. */
 export function placeholderCount(...texts: (string | null | undefined)[]): number {
@@ -47,7 +48,7 @@ type Editing = { mode: 'create' } | { mode: 'edit'; template: MessageTemplate };
 @Component({
   selector: 'app-messaging-templates',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, WaMessage],
   templateUrl: './messaging-templates.html',
   styleUrl: './messaging-templates.css',
 })
@@ -124,6 +125,10 @@ export class MessagingTemplates {
   /** "{{n}}" for display (kept out of the template so Angular doesn't read it as interpolation). */
   ph(n: number): string {
     return '{' + '{' + n + '}' + '}';
+  }
+
+  variableCount(t: MessageTemplate): number {
+    return placeholderCount(t.headerText, t.bodyText);
   }
 
   canChangeContent(t: MessageTemplate): boolean {
@@ -209,8 +214,13 @@ export class MessagingTemplates {
     examples: new FormArray<FormControl<string>>([]),
   });
 
-  /** Live preview values while editing. */
-  readonly bodyPreview = signal('');
+  /** What the editor's phone preview shows, refreshed as the form changes. */
+  readonly preview = signal<{ header: string; body: string; footer: string; values: string[] }>({
+    header: '',
+    body: '',
+    footer: '',
+    values: [],
+  });
   readonly requiredVariables = signal<string[]>([]);
 
   openCreate(): void {
@@ -274,7 +284,12 @@ export class MessagingTemplates {
     const array = this.form.controls.examples;
     while (array.length < count) array.push(this.fb.control('', Validators.maxLength(200)));
     while (array.length > count) array.removeAt(array.length - 1);
-    this.bodyPreview.set(fillPlaceholders(v.bodyText, array.getRawValue()));
+    this.preview.set({
+      header: v.headerText,
+      body: v.bodyText,
+      footer: v.footerText,
+      values: array.getRawValue(),
+    });
     const info = this.purposeInfo().find((p) => p.purpose === v.purpose);
     this.requiredVariables.set(info?.variables ?? []);
   }
@@ -353,7 +368,15 @@ export class MessagingTemplates {
       array.push(this.fb.control(t.exampleValues?.[i] ?? '', Validators.maxLength(500)));
     }
     this.testError.set('');
+    this.refreshTestValues();
     this.testing.set(t);
+  }
+
+  /** The test drawer's preview fills the variables as they are typed. */
+  readonly testValues = signal<string[]>([]);
+
+  refreshTestValues(): void {
+    this.testValues.set(this.testForm.controls.variables.getRawValue());
   }
 
   sendTest(): void {

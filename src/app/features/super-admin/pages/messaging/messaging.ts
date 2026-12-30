@@ -1,4 +1,13 @@
-import { Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
@@ -7,8 +16,7 @@ import { AuthService } from '../../../../core/services/auth.service';
 import { apiErrorMessage } from '../../../../shared/utils/api-error';
 import { timeAgo } from '../../../../shared/utils/date-format';
 import { saveFile } from '../../../../shared/utils/download';
-import { MESSAGING_RANGES, MessagingOverview, MessagingRange } from '../../models/campaign.model';
-import { Industry } from '../../models/industry.model';
+import { MessagingOverview } from '../../models/campaign.model';
 import { HealthState, SystemStatus } from '../../models/system.model';
 import { CampaignsService } from '../../services/campaigns.service';
 import { IndustriesService } from '../../services/industries.service';
@@ -16,8 +24,10 @@ import { ApiHealth, SystemService } from '../../services/system.service';
 import { CampaignQueue } from './campaign-queue/campaign-queue';
 import { MessageLogs } from './message-logs/message-logs';
 import { MessagingCosts } from './messaging-costs/messaging-costs';
+import { MessagingFilters } from './messaging-filters';
 import { MessagingSettingsPanel } from './messaging-settings/messaging-settings';
 import { MessagingTemplates } from './messaging-templates/messaging-templates';
+import { PeriodPicker } from './period-picker/period-picker';
 import { TenantHealth } from './tenant-health/tenant-health';
 import { WebhookEvents } from './webhook-events/webhook-events';
 
@@ -59,7 +69,9 @@ const EXPORT_NAMES: Partial<Record<MessagingTab, string>> = {
     MessageLogs,
     WebhookEvents,
     MessagingSettingsPanel,
+    PeriodPicker,
   ],
+  providers: [MessagingFilters],
   templateUrl: './messaging.html',
   styleUrl: './messaging.css',
 })
@@ -72,7 +84,6 @@ export class Messaging {
   private readonly router = inject(Router);
 
   readonly tabs = TABS;
-  readonly ranges = MESSAGING_RANGES;
   readonly timeAgo = timeAgo;
 
   readonly canView = this.auth.can('MESSAGING', 'VIEW');
@@ -84,9 +95,10 @@ export class Messaging {
   private toastTimer?: ReturnType<typeof setTimeout>;
 
   // ---------- Header filters ----------
-  readonly range = signal<MessagingRange>('today');
-  readonly industry = signal('');
-  readonly industries = signal<Industry[]>([]);
+  /** Period and business type, shared with the report tabs. */
+  readonly filters = inject(MessagingFilters);
+  readonly industry = this.filters.industry;
+  readonly industries = this.filters.industries;
   readonly exporting = signal(false);
 
   private readonly queue = viewChild(CampaignQueue);
@@ -96,7 +108,12 @@ export class Messaging {
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.toastTimer));
     if (!this.canView) return;
-    this.loadOverview();
+    // The cards follow the period and business type, wherever they are changed.
+    effect(() => {
+      this.filters.period();
+      this.filters.industry();
+      untracked(() => this.loadOverview());
+    });
     this.industriesApi.list(true).subscribe({
       next: (list) => this.industries.set(list),
       error: () => this.industries.set([]),
@@ -122,18 +139,18 @@ export class Messaging {
   }
 
   setRange(value: string): void {
-    this.range.set(value as MessagingRange);
-    this.loadOverview();
+    this.filters.setRange(value);
   }
 
   setIndustry(value: string): void {
-    this.industry.set(value);
-    this.loadOverview();
+    this.filters.setIndustry(value);
   }
 
-  rangeLabel(): string {
-    return MESSAGING_RANGES.find((r) => r.value === this.range())?.label ?? '';
-  }
+  /** "Sent today", "Sent last 7 days", or "Sent · 1 Dec – 15 Dec" for custom dates. */
+  readonly sentLabel = computed(() => {
+    const label = this.filters.label();
+    return this.filters.range() === 'custom' ? `Sent · ${label}` : `Sent ${label.toLowerCase()}`;
+  });
 
   // ---------- Header cards ----------
 
@@ -144,7 +161,7 @@ export class Messaging {
 
   loadOverview(): void {
     this.overviewError.set('');
-    this.campaignsApi.overview({ range: this.range(), industry: this.industry() }).subscribe({
+    this.campaignsApi.overview({ ...this.filters.period(), industry: this.industry() }).subscribe({
       next: (o) => this.overview.set(o),
       error: (err) =>
         this.overviewError.set(apiErrorMessage(err, 'Couldn’t load the messaging figures.')),

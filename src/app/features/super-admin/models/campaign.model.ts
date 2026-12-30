@@ -68,6 +68,28 @@ export const MESSAGING_RANGES: { value: MessagingRange; label: string }[] = [
 ];
 
 /**
+ * The window sent to the overview, tenant health and costs: a preset `range`, or custom
+ * `from` / `to` (ISO date-times; the API counts India days).
+ */
+export interface MessagingPeriod {
+  range?: MessagingRange;
+  from?: string;
+  to?: string;
+}
+
+/**
+ * Tenant health sorts. The spec gives no values: an empty value (the API's default, worst
+ * tenants first) sends nothing, and the others are a best guess; fix them here if one is refused.
+ */
+export const HEALTH_SORTS: { value: string; label: string }[] = [
+  { value: '', label: 'Needs attention first' },
+  { value: 'failed', label: 'Most failed' },
+  { value: 'sent', label: 'Most sent' },
+  { value: 'optOuts', label: 'Most opt-outs' },
+  { value: 'name', label: 'Tenant name' },
+];
+
+/**
  * "Submitted" filter on the review queue. The spec gives no values, so these are a best
  * guess; leaving it empty (any time) sends nothing.
  */
@@ -205,14 +227,14 @@ export interface TenantHealthDetail {
   failureReasons: { label: string; count: number }[];
 }
 
-export interface TenantHealthQuery {
+export interface TenantHealthQuery extends MessagingPeriod {
   page?: number;
   limit?: number;
-  range?: MessagingRange;
   search?: string;
   industry?: string;
   quality?: Quality | '';
   marketing?: MarketingStatus | '';
+  sort?: string;
 }
 
 export interface TenantHealthUpdate {
@@ -245,10 +267,9 @@ export interface CostTotals {
   systemCost: number | null;
 }
 
-export interface CostQuery {
+export interface CostQuery extends MessagingPeriod {
   page?: number;
   limit?: number;
-  range?: MessagingRange;
   search?: string;
   industry?: string;
   sort?: string;

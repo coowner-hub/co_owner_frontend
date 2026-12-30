@@ -12,7 +12,7 @@ import {
   CostRow,
   CostTotals,
   MessagingOverview,
-  MessagingRange,
+  MessagingPeriod,
   RejectReason,
   TenantHealthDetail,
   TenantHealthQuery,
@@ -48,9 +48,7 @@ export class CampaignsService {
   private readonly base = '/super-admin/messaging';
 
   /** The four header cards. */
-  overview(
-    query: { range?: MessagingRange; industry?: string } = {},
-  ): Observable<MessagingOverview> {
+  overview(query: MessagingPeriod & { industry?: string } = {}): Observable<MessagingOverview> {
     return this.api.get<unknown>(`${this.base}/overview`, { ...query }).pipe(map(readOverview));
   }
 
@@ -134,8 +132,13 @@ export class CampaignsService {
     return this.api.download(`${this.base}/tenant-health/export`, { ...query });
   }
 
-  tenantHealthDetail(adminId: string, range?: MessagingRange): Observable<TenantHealthDetail> {
-    return this.api.get<unknown>(this.healthPath(adminId), { range }).pipe(map(readHealthDetail));
+  tenantHealthDetail(
+    adminId: string,
+    period: MessagingPeriod = {},
+  ): Observable<TenantHealthDetail> {
+    return this.api
+      .get<unknown>(this.healthPath(adminId), { ...period })
+      .pipe(map(readHealthDetail));
   }
 
   /** `{ marketingStatus: 'ACTIVE' }` resumes; pausing needs a reason; `dailyLimit: null` = default. */

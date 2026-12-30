@@ -14,6 +14,18 @@
     <option value="ACTIVE" [selected]="marketing() === 'ACTIVE'">Marketing: Active</option>
     <option value="PAUSED" [selected]="marketing() === 'PAUSED'">Marketing: Paused{{ pausedCount() !== null ? ' (' + pausedCount() + ')' : '' }}</option>
   </select>
+  <select class="select select-sm" aria-label="Business type" [class.filter-on]="industry()" (change)="setIndustry($any($event.target).value)">
+    <option value="" [selected]="!industry()">Business type: All</option>
+    @for (i of filters.industries(); track i.code) {
+      <option [value]="i.code" [selected]="i.code === industry()">{{ i.name }}</option>
+    }
+  </select>
+  <select class="select select-sm" aria-label="Sort by" [class.filter-on]="sort()" (change)="setSort($any($event.target).value)">
+    @for (s of sorts; track s.value) {
+      <option [value]="s.value" [selected]="s.value === sort()">Sort: {{ s.label }}</option>
+    }
+  </select>
+  <app-period-picker />
   @if (hasFilters()) {
     <button type="button" class="btn btn-sm" (click)="clearFilters()">Clear filters</button>
   }
