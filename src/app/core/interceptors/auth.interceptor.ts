@@ -1,5 +1,6 @@
 
 import {
+  HttpContextToken,
   HttpInterceptorFn,
   HttpErrorResponse
 } from '@angular/common/http';
@@ -15,6 +16,13 @@ import {
 import { AuthService } from '../services/auth.service';
 import { environment } from '../../../environments/environment';
 
+/**
+ * A read-only "view as tenant" token. A request carrying one is sent with that token instead
+ * of the staff member's, without the staff refresh cookie, and is never refreshed or retried:
+ * the token has no refresh and simply stops working after 15 minutes.
+ */
+export const VIEW_AS_TOKEN = new HttpContextToken<string | null>(() => null);
+
 export const authInterceptor: HttpInterceptorFn = (
   req,
   next
@@ -29,6 +37,23 @@ export const authInterceptor: HttpInterceptorFn = (
 
   if (!isApiRequest) {
     return next(req);
+  }
+
+  const viewAsToken = req.context.get(VIEW_AS_TOKEN);
+  if (viewAsToken) {
+    // The token only allows GET; refuse anything else here rather than at the API.
+    if (req.method !== 'GET') {
+      return throwError(() => new HttpErrorResponse({
+        url: req.url,
+        status: 403,
+        statusText: 'Forbidden',
+        error: { success: false, message: 'A read-only session can only view data.' }
+      }));
+    }
+    return next(req.clone({
+      withCredentials: false,
+      setHeaders: { Authorization: `Bearer ${viewAsToken}` }
+    }));
   }
 
   const isAuthEndpoint =

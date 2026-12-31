@@ -8,6 +8,7 @@ import { AuthService } from '../../../../../core/services/auth.service';
 import { TenantDetail as Detail } from '../../../models/tenant.model';
 import { branchCard, subscription, tenantDetail } from '../tenant-fixtures';
 import { TenantDetail, VIEW_AS_REASON } from './tenant-detail';
+import { ViewAsService } from '../../../services/view-as.service';
 
 const base = `${environment.apiUrl}/super-admin/tenants`;
 
@@ -424,6 +425,11 @@ describe('TenantDetail', () => {
     });
     expect(c.viewAs()?.accessToken).toBe('tok_abc');
     expect(c.sessions()?.[0].active).toBe(true);
+    // The live row can copy its token while this browser holds it; other sessions can't.
+    expect(c.tokenFor('imp_2')).toBe('tok_abc');
+    expect(c.tokenFor('imp_1')).toBeNull();
+    // Creating a session only shows its token; it does not open View as tenant.
+    expect(TestBed.inject(ViewAsService).session()).toBeNull();
 
     c.endSession('imp_2');
     http
@@ -431,5 +437,6 @@ describe('TenantDetail', () => {
       .flush({ success: true, message: '', data: {} });
     http.expectOne(`${base}/adm_1/impersonations`).flush({ success: true, message: '', data: [] });
     expect(c.viewAs()).toBeNull();
+    expect(c.tokenFor('imp_2')).toBeNull();
   });
 });

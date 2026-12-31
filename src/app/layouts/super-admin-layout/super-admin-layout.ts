@@ -15,6 +15,7 @@ type NavIcon =
   | 'billing'
   | 'messaging'
   | 'tickets'
+  | 'view-as'
   | 'industries'
   | 'audit'
   | 'staff'
@@ -68,6 +69,7 @@ export class SuperAdminLayout {
       items: [
         { label: 'Messaging & health', path: '/super-admin/messaging', icon: 'messaging' },
         { label: 'Tickets', path: '/super-admin/tickets', icon: 'tickets' },
+        { label: 'View as tenant', path: '/super-admin/view-as', icon: 'view-as' },
       ],
     },
     {

@@ -42,6 +42,7 @@ import {
   UpdateTenantRequest,
 } from '../../../models/tenant.model';
 import { TenantsService } from '../../../services/tenants.service';
+import { ViewAsService } from '../../../services/view-as.service';
 import { BillingService } from '../../../services/billing.service';
 import { BranchAutopay, MANDATE_STATUS_LABELS, MandateStatus } from '../../../models/billing.model';
 import { mandateLive, mandateTone } from '../../billing/billing-autopay/billing-autopay';
@@ -758,6 +759,7 @@ export class TenantDetail {
   readonly sessionsError = signal('');
   readonly viewAs = signal<ImpersonationStart | null>(null);
   readonly ending = signal<string | null>(null);
+  private readonly viewAsService = inject(ViewAsService);
 
   loadSessions(): void {
     this.sessionsError.set('');
@@ -767,7 +769,10 @@ export class TenantDetail {
     });
   }
 
-  /** A 15-minute read-only owner token, for support to look at the tenant’s app. */
+  /**
+   * Creates a 15-minute read-only owner token and shows it to copy. Staff paste it in View as
+   * tenant (or start a session from that page instead); creating one here doesn't open it.
+   */
   startSession(): void {
     if (this.busy()) return;
     this.busy.set(true);
@@ -775,13 +780,13 @@ export class TenantDetail {
       next: (start) => {
         this.busy.set(false);
         this.viewAs.set(start);
-        this.notify.emit({ message: 'Read-only session started for 15 minutes' });
+        this.notify.emit({ message: 'Session created. Copy the token to use it.' });
         this.loadSessions();
         this.staleActivity();
       },
       error: (err) => {
         this.busy.set(false);
-        this.fail(err, 'Couldn’t start a session.');
+        this.fail(err, 'Couldn’t create a session.');
       },
     });
   }
@@ -793,6 +798,9 @@ export class TenantDetail {
       next: () => {
         this.ending.set(null);
         if (this.viewAs()?.sessionId === id) this.viewAs.set(null);
+        if (this.viewAsService.session()?.sessionId === id) {
+          this.viewAsService.clear(`The session for ${this.displayName()} was ended.`);
+        }
         this.notify.emit({ message: 'Session ended' });
         this.loadSessions();
       },
@@ -801,6 +809,17 @@ export class TenantDetail {
         this.fail(err, 'Couldn’t end the session.');
       },
     });
+  }
+
+  /**
+   * The token of a live session, when this browser still holds it (the drawer's last start, or
+   * the session open in View as tenant). The API never returns a token again after the start.
+   */
+  tokenFor(sessionId: string): string | null {
+    const started = this.viewAs();
+    if (started?.sessionId === sessionId) return started.accessToken;
+    const open = this.viewAsService.session();
+    return open?.sessionId === sessionId ? open.token : null;
   }
 
   // ---------- Delete tenant ----------

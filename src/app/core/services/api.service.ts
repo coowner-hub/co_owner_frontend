@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
@@ -16,27 +16,30 @@ export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = environment.apiUrl;
 
-  get<T>(path: string, params?: QueryParams): Observable<T> {
+  /** `context` carries per-request flags for the interceptor, such as a view-as token. */
+  get<T>(path: string, params?: QueryParams, context?: HttpContext): Observable<T> {
     return this.http
-      .get<ApiResponse<T>>(this.url(path), { params: toParams(params) })
+      .get<ApiResponse<T>>(this.url(path), { params: toParams(params), context })
       .pipe(map((res) => res.data as T));
   }
 
   /** For list endpoints that return `meta` pagination next to `data`. */
-  getPage<T>(path: string, params?: QueryParams): Observable<Page<T>> {
-    return this.http.get<ApiResponse<T[]>>(this.url(path), { params: toParams(params) }).pipe(
-      map((res) => ({
-        data: res.data ?? [],
-        meta: res.meta ?? {
-          page: 1,
-          limit: res.data?.length ?? 0,
-          totalRecords: res.data?.length ?? 0,
-          totalPages: 1,
-          hasNextPage: false,
-          hasPreviousPage: false,
-        },
-      })),
-    );
+  getPage<T>(path: string, params?: QueryParams, context?: HttpContext): Observable<Page<T>> {
+    return this.http
+      .get<ApiResponse<T[]>>(this.url(path), { params: toParams(params), context })
+      .pipe(
+        map((res) => ({
+          data: res.data ?? [],
+          meta: res.meta ?? {
+            page: 1,
+            limit: res.data?.length ?? 0,
+            totalRecords: res.data?.length ?? 0,
+            totalPages: 1,
+            hasNextPage: false,
+            hasPreviousPage: false,
+          },
+        })),
+      );
   }
 
   post<T>(path: string, body: unknown = {}): Observable<T> {

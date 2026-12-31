@@ -8,6 +8,7 @@ import { Billing } from './pages/billing/billing';
 import { Messaging } from './pages/messaging/messaging';
 import { CampaignReview } from './pages/messaging/campaign-review/campaign-review';
 import { Tickets } from './pages/tickets/tickets';
+import { ViewAs } from './pages/view-as/view-as';
 import { Industries } from './pages/industries/industries';
 import { Audit } from './pages/audit/audit';
 import { Staff } from './pages/staff/staff';
@@ -66,6 +67,12 @@ export const SUPER_ADMIN_ROUTES: Routes = [
     component: Tickets,
     canActivate: [pageAccessGuard],
     title: 'Tickets · Koowner',
+  },
+  {
+    path: 'view-as',
+    component: ViewAs,
+    canActivate: [pageAccessGuard],
+    title: 'View as tenant · Koowner',
   },
   // Product
   {

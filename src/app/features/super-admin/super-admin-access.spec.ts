@@ -27,7 +27,8 @@ const SUPPORT = authWith({ TENANTS: 'VIEW', TICKETS: 'EDIT', MESSAGING: 'VIEW' }
 describe('super-admin page access', () => {
   it('lets Support open only the pages their permissions cover, plus My account', () => {
     const open = Object.keys(PAGE_AREAS).filter((page) => canOpenPage(SUPPORT, page));
-    expect(open).toEqual(['tenants', 'onboarding', 'messaging', 'tickets', 'account']);
+    // View as tenant needs only Tenants VIEW: Support can open a shared token, not start one.
+    expect(open).toEqual(['tenants', 'onboarding', 'messaging', 'tickets', 'view-as', 'account']);
   });
 
   it('gives a sub-page the same access as its section', () => {

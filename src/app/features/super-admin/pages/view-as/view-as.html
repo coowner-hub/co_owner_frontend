@@ -1,0 +1,485 @@
+<section class="page">
+  <div class="page-header">
+    <div>
+      <h1>View as tenant</h1>
+      <p>See a tenant’s account as the owner sees it. Read-only, for 15 minutes.</p>
+    </div>
+  </div>
+
+  @if (session(); as s) {
+    <!-- ============ SESSION BAR ============ -->
+    @let left = viewAs.secondsLeft();
+    <div class="session-bar" [class.soon]="endingSoon()" role="status">
+      <span class="avatar" aria-hidden="true">{{ s.tenantName.charAt(0).toUpperCase() }}</span>
+      <div class="session-text">
+        <strong>Viewing {{ s.tenantName }} as the owner</strong>
+        <small>
+          Read-only · nothing can be changed
+          @if (left !== null) {
+            · ends in <b class="mono">{{ countdown(left) }}</b>
+          }
+          @if (s.source === 'pasted') {
+            · opened from a pasted token
+          }
+        </small>
+      </div>
+      <span class="spacer"></span>
+      <a class="btn btn-sm" routerLink="/super-admin/tenants" [queryParams]="{ tenant: s.tenantId }"
+        >Open tenant</a
+      >
+      <button type="button" class="btn btn-sm" (click)="copyToken()">Copy token</button>
+      <button type="button" class="btn btn-sm btn-primary" [disabled]="ending()" (click)="end()">
+        {{ ending() ? 'Ending…' : 'End session' }}
+      </button>
+    </div>
+    @if (!s.sessionId) {
+      <p class="notice small">
+        This token’s session couldn’t be found, so <strong>End session</strong> only closes it here.
+        It stays valid until it runs out, unless it’s ended from the tenant’s Sessions tab.
+      </p>
+    }
+
+    <nav class="seg view-tabs" role="tablist" aria-label="Tenant account">
+      @for (t of tabs; track t.key) {
+        <button
+          type="button"
+          role="tab"
+          [class.on]="tab() === t.key"
+          [attr.aria-selected]="tab() === t.key"
+          (click)="setTab(t.key)"
+        >
+          {{ t.label }}
+        </button>
+      }
+    </nav>
+
+    @switch (tab()) {
+      <!-- ============ PROFILE & DEVICES ============ -->
+      @case ('profile') {
+        <div class="view-grid">
+          <article class="card block">
+            <h2 class="card-title">Owner account</h2>
+            @if (profileError()) {
+              <p class="notice danger">
+                {{ profileError() }}
+                <button type="button" class="btn btn-xs" (click)="loadProfile()">Try again</button>
+              </p>
+            } @else if (profile(); as p) {
+              <dl class="rows">
+                <div>
+                  <dt>Business</dt>
+                  <dd>{{ p.name || s.tenantName }}</dd>
+                </div>
+                <div>
+                  <dt>Email</dt>
+                  <dd>{{ p.email || '—' }}</dd>
+                </div>
+                <div>
+                  <dt>Role</dt>
+                  <dd>{{ p.role === 'ADMIN' ? 'Owner (admin)' : p.role || '—' }}</dd>
+                </div>
+                <div>
+                  <dt>Account ID</dt>
+                  <dd class="mono">{{ p.id || '—' }}</dd>
+                </div>
+                @if (p.impersonatedBy) {
+                  <div>
+                    <dt>Opened by</dt>
+                    <dd>{{ p.impersonatedBy }}</dd>
+                  </div>
+                }
+              </dl>
+            } @else {
+              <p class="muted">Loading…</p>
+            }
+          </article>
+
+          <article class="card block">
+            <h2 class="card-title">Signed-in devices</h2>
+            @if (devices(); as list) {
+              <ul class="device-list">
+                @for (d of list; track d.sessionId) {
+                  <li>
+                    <div>
+                      <strong>{{ deviceName(d.userAgent) }}</strong>
+                      <small class="muted"
+                        >{{ d.ipAddress || 'Unknown IP' }} · signed in
+                        {{ timeAgo(d.createdAt, '') }}</small
+                      >
+                    </div>
+                    @if (d.isCurrentSession) {
+                      <span class="badge no-dot badge-warning">This view</span>
+                    }
+                  </li>
+                } @empty {
+                  <li class="muted">No devices listed.</li>
+                }
+              </ul>
+            } @else {
+              <p class="muted">Loading…</p>
+            }
+          </article>
+        </div>
+      }
+
+      <!-- ============ SUPPORT TICKETS ============ -->
+      @case ('tickets') {
+        <article class="card table-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Support tickets</h2>
+              <p class="card-subtitle">
+                What the tenant sees in their app. Internal notes never appear here.
+              </p>
+            </div>
+            <select
+              class="select select-sm"
+              aria-label="Status"
+              [class.filter-on]="ticketStatus()"
+              (change)="setTicketStatus($any($event.target).value)"
+            >
+              <option value="" [selected]="!ticketStatus()">All statuses</option>
+              @for (st of ticketStatuses; track st) {
+                <option [value]="st" [selected]="ticketStatus() === st">
+                  {{ ticketStatusLabels[st] }}
+                </option>
+              }
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Ticket</th>
+                  <th>Status</th>
+                  <th>Priority</th>
+                  <th>Last update</th>
+                </tr>
+              </thead>
+              <tbody>
+                @if (ticketsError()) {
+                  <tr class="no-hover">
+                    <td colspan="4">
+                      <div class="empty error">
+                        {{ ticketsError() }}
+                        <button type="button" class="btn btn-xs" (click)="loadTickets()">
+                          Try again
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                } @else if (tickets(); as list) {
+                  @for (t of list; track t.id) {
+                    <tr
+                      class="clickable"
+                      [class.selected]="openTicket()?.id === t.id"
+                      (click)="showTicket(t)"
+                    >
+                      <td>
+                        <span class="cell-title">{{ t.subject || 'No subject' }}</span>
+                        <span class="cell-sub"
+                          >{{ t.reference }}{{ t.requester ? ' · ' + t.requester.name : '' }}</span
+                        >
+                      </td>
+                      <td>
+                        <span [class]="'badge no-dot badge-' + ticketTone(t.status)">{{
+                          ticketStatusLabels[t.status] || t.status
+                        }}</span>
+                      </td>
+                      <td class="muted">{{ priorityLabels[t.priority] || t.priority }}</td>
+                      <td class="muted">{{ timeAgo(t.lastMessageAt || t.createdAt, '—') }}</td>
+                    </tr>
+                    @if (openTicket()?.id === t.id) {
+                      @let open = openTicket()!;
+                      <tr class="no-hover detail-row">
+                        <td colspan="4">
+                          @if (ticketLoading() && !open.messages.length) {
+                            <p class="muted">Loading the conversation…</p>
+                          } @else {
+                            <ol class="thread">
+                              @for (m of open.messages; track m.id) {
+                                <li [class.staff]="m.fromStaff">
+                                  <small
+                                    >{{ m.fromStaff ? 'Koowner support' : m.author || 'Tenant' }} ·
+                                    {{ formatDateTime(m.createdAt) }}</small
+                                  >
+                                  <p>{{ m.body }}</p>
+                                </li>
+                              } @empty {
+                                <li class="muted">No messages.</li>
+                              }
+                            </ol>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  } @empty {
+                    <tr class="no-hover">
+                      <td colspan="4"><div class="empty">No tickets here.</div></td>
+                    </tr>
+                  }
+                } @else {
+                  <tr class="no-hover">
+                    <td colspan="4"><div class="empty">Loading…</div></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </article>
+        @if (ticketsMeta()?.hasNextPage) {
+          <p class="no-results">
+            <button type="button" class="btn btn-xs" (click)="loadTickets(ticketsMeta()!.page + 1)">
+              Load more
+            </button>
+          </p>
+        }
+      }
+
+      <!-- ============ MARKETING ============ -->
+      @case ('marketing') {
+        <div class="view-grid marketing">
+          <article class="card block">
+            <h2 class="card-title">Marketing settings</h2>
+            @if (settingsError()) {
+              <p class="notice danger">{{ settingsError() }}</p>
+            } @else if (settings(); as rows) {
+              <dl class="rows">
+                @for (r of rows; track r.label) {
+                  <div>
+                    <dt>{{ r.label }}</dt>
+                    <dd>{{ r.value }}</dd>
+                  </div>
+                } @empty {
+                  <p class="muted">No settings.</p>
+                }
+              </dl>
+            } @else {
+              <p class="muted">Loading…</p>
+            }
+          </article>
+
+          <article class="card table-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Campaigns</h2>
+                <p class="card-subtitle">Click one to see the message and its price.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Campaign</th>
+                    <th>Status</th>
+                    <th class="text-right">Messages</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @if (campaignsError()) {
+                    <tr class="no-hover">
+                      <td colspan="4">
+                        <div class="empty error">{{ campaignsError() }}</div>
+                      </td>
+                    </tr>
+                  } @else if (campaigns(); as list) {
+                    @for (c of list; track c.id) {
+                      <tr
+                        class="clickable"
+                        [class.selected]="openCampaign()?.id === c.id"
+                        (click)="showCampaign(c)"
+                      >
+                        <td>
+                          <span class="cell-title">{{ c.name }}</span>
+                          <span class="cell-sub">{{ c.audience || '—' }}</span>
+                        </td>
+                        <td>
+                          <span [class]="'badge no-dot badge-' + campaignTone(c.status)">{{
+                            campaignLabel(c.status)
+                          }}</span>
+                        </td>
+                        <td class="text-right">{{ c.messages ?? '—' }}</td>
+                        <td class="text-right muted small">
+                          {{ campaignLoading() === c.id ? 'Loading…' : '' }}
+                        </td>
+                      </tr>
+                      @if (openCampaign()?.id === c.id) {
+                        @let d = openCampaign()!;
+                        <tr class="no-hover detail-row">
+                          <td colspan="4">
+                            <div class="campaign-detail">
+                              <app-wa-message
+                                [header]="d.preview.header"
+                                [body]="d.preview.body"
+                                [footer]="d.preview.footer"
+                              />
+                              <dl class="rows">
+                                <div>
+                                  <dt>Send at</dt>
+                                  <dd>{{ formatDateTime(d.sendAt) }}</dd>
+                                </div>
+                                <div>
+                                  <dt>Branch</dt>
+                                  <dd>{{ d.branchName || 'All branches' }}</dd>
+                                </div>
+                                @if (d.offer) {
+                                  <div>
+                                    <dt>Offer</dt>
+                                    <dd>{{ d.offer }}</dd>
+                                  </div>
+                                }
+                                <div>
+                                  <dt>Total</dt>
+                                  <dd>
+                                    {{
+                                      d.price.totalAmount !== null
+                                        ? formatMoney(d.price.totalAmount)
+                                        : '—'
+                                    }}
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt>Payment</dt>
+                                  <dd>
+                                    {{ d.payment.status ? campaignLabel(d.payment.status) : '—' }}
+                                  </dd>
+                                </div>
+                                @if (d.review.reason) {
+                                  <div>
+                                    <dt>Review note</dt>
+                                    <dd>
+                                      {{ d.review.reason
+                                      }}{{ d.review.note ? ' · ' + d.review.note : '' }}
+                                    </dd>
+                                  </div>
+                                }
+                              </dl>
+                            </div>
+                          </td>
+                        </tr>
+                      }
+                    } @empty {
+                      <tr class="no-hover">
+                        <td colspan="4"><div class="empty">No campaigns yet.</div></td>
+                      </tr>
+                    }
+                  } @else {
+                    <tr class="no-hover">
+                      <td colspan="4"><div class="empty">Loading…</div></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      }
+    }
+  } @else {
+    <!-- ============ NO SESSION: START ONE OR PASTE A TOKEN ============ -->
+    @if (viewAs.endedNotice()) {
+      <p class="notice">{{ viewAs.endedNotice() }}</p>
+    }
+
+    <div class="start-grid">
+      <article class="card block">
+        <h2 class="card-title">Start a session</h2>
+        <p class="muted small">
+          Pick a tenant. The session lasts 15 minutes and the tenant sees it in their device list.
+        </p>
+        @if (canStart) {
+          <label class="search">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-3.5-3.5" />
+            </svg>
+            <input
+              type="search"
+              placeholder="Search business, owner, email or phone"
+              [value]="tenantSearch()"
+              (input)="setTenantSearch($any($event.target).value)"
+              aria-label="Search tenants"
+            />
+          </label>
+          @if (tenantError()) {
+            <p class="notice danger">{{ tenantError() }}</p>
+          }
+          <ul class="tenant-list">
+            @if (tenantResults(); as list) {
+              @for (t of list; track t.id) {
+                <li>
+                  <div>
+                    <strong>{{ tenantName(t) }}</strong>
+                    <small class="muted"
+                      >{{ t.name && t.name !== tenantName(t) ? t.name + ' · ' : ''
+                      }}{{ t.email }}</small
+                    >
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn-xs"
+                    [disabled]="!!startingId()"
+                    (click)="start(t)"
+                  >
+                    {{ startingId() === t.id ? 'Starting…' : 'Start' }}
+                  </button>
+                </li>
+              } @empty {
+                <li class="muted">No tenants match.</li>
+              }
+            } @else {
+              <li class="muted">Loading…</li>
+            }
+          </ul>
+        } @else {
+          <p class="notice">
+            Starting a session needs full access to tenants. You can still open a token someone
+            shared with you.
+          </p>
+        }
+      </article>
+
+      <article class="card block">
+        <h2 class="card-title">Paste a token</h2>
+        <p class="muted small">
+          Created a session from a tenant’s Sessions tab (Create session)? Paste its token here.
+        </p>
+        <textarea
+          class="input mono token-box"
+          rows="5"
+          placeholder="eyJhbGciOi…"
+          aria-label="Session token"
+          [value]="pasted()"
+          (input)="pasted.set($any($event.target).value); pasteError.set('')"
+        ></textarea>
+        @if (pasteError()) {
+          <small class="error">{{ pasteError() }}</small>
+        }
+        <div class="actions">
+          <button
+            type="button"
+            class="btn btn-sm btn-primary"
+            [disabled]="opening()"
+            (click)="openPasted()"
+          >
+            {{ opening() ? 'Checking…' : 'Open' }}
+          </button>
+        </div>
+      </article>
+    </div>
+
+    <p class="muted small footnote">
+      The token stays in this page’s memory only: reloading the page or signing out closes the view.
+      It can only read data (no changes), and shows the owner’s profile, devices, support tickets
+      and marketing.
+    </p>
+  }
+</section>
+
+@if (toast()) {
+  <div class="toast" [class.error]="toastError()" role="status">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+    {{ toast() }}
+  </div>
+}

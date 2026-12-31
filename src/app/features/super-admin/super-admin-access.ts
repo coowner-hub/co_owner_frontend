@@ -17,6 +17,7 @@ export const PAGE_AREAS: Readonly<Record<string, PermissionArea | null>> = {
   billing: 'BILLING',
   messaging: 'MESSAGING',
   tickets: 'TICKETS',
+  'view-as': 'TENANTS',
   industries: 'FEATURE_FLAGS',
   audit: 'AUDIT_LOG',
   staff: 'STAFF',

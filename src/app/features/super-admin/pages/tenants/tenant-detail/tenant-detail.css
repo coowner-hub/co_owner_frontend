@@ -334,3 +334,16 @@
   flex-direction: column;
   gap: 2px;
 }
+
+/* The "Live" badge sizes to its text instead of stretching across the column. */
+.session-row > span > .badge {
+  align-self: flex-start;
+}
+
+.session-row .row-actions {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}

@@ -1164,15 +1164,20 @@
         @case ('sessions') {
           <div class="sessions-head">
             <p class="muted small">
-              A read-only session lets support see the tenant’s app as the owner for 15 minutes.
+              A read-only session lets support see the tenant’s account as the owner for 15
+              minutes. Create one here and paste its token in
+              <a routerLink="/super-admin/view-as">View as tenant</a>, or start one from that page.
             </p>
             <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="startSession()">
-              {{ busy() ? 'Starting…' : 'Start read-only session' }}
+              {{ busy() ? 'Creating…' : 'Create session' }}
             </button>
           </div>
           @if (viewAs(); as v) {
             <div class="confirm-box">
-              <p>Session started. It ends {{ formatDateTime(v.expiresAt) }}.</p>
+              <p>
+                Session created. It ends {{ formatDateTime(v.expiresAt) }}. Copy the token and
+                paste it in <a routerLink="/super-admin/view-as">View as tenant</a>.
+              </p>
               <div class="password-row">
                 <input
                   class="input mono"
@@ -1225,14 +1230,19 @@
                       <small class="muted">{{ s.reason }}</small>
                     </span>
                     @if (s.active) {
-                      <button
-                        type="button"
-                        class="btn btn-xs danger"
-                        [disabled]="ending() === s.id"
-                        (click)="endSession(s.id)"
-                      >
-                        End now
-                      </button>
+                      <span class="row-actions">
+                        @if (tokenFor(s.id); as token) {
+                          <button type="button" class="btn btn-xs" (click)="copy(token)">Copy token</button>
+                        }
+                        <button
+                          type="button"
+                          class="btn btn-xs danger"
+                          [disabled]="ending() === s.id"
+                          (click)="endSession(s.id)"
+                        >
+                          End now
+                        </button>
+                      </span>
                     }
                   </div>
                 </li>
